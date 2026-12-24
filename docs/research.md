@@ -71,11 +71,8 @@ qualities, subtitles, SponsorBlock and the pixel-art look.
 | | iPad 3 | iPhone 5s | Means |
 |---|---|---|---|
 | CPU | armv7 | arm64 | Another build target |
-| iOS | 9.3.6 | up to 12.5.8 | Newer AVPlayer; FLAC plays natively |
+| iOS | 9.3.6 | 12.5.8 | Newer AVPlayer; FLAC plays natively |
 | Memory | 1 GB | 1 GB | Same care with images |
 | Screen | 1024 x 768 pt | 320 x 568 pt | A new, one-handed layout |
 | Not in iOS 12 | | | Dark mode, SF Symbols, SwiftUI: we bring our own colours and icons |
-| Install | Jailbreak and AppSync | To be decided | See the plan, M0 |
-
-Apple says iOS 12.5.8 is needed for iMessage, FaceTime and activation to
-[keep working after January 2027](https://9to5mac.com/2026/01/26/apple-updates-ios-12-to-extend-imessage-and-facetime-support-on-older-devices/).
+| Install | Jailbreak and AppSync | Free Apple ID, 7 days at a time | See the plan, "Staying installed" |

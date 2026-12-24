@@ -2,21 +2,33 @@
 
 **Goal:** a good-looking music player for one iPhone 5s (iOS 12), that plays music stored on the phone and YouTube Music.
 
-**Status (2026-12-24): a proposal. Nothing is built.** Background: [research.md](research.md).
+**Status (2026-12-24): decided with the user. Nothing is built.** Background: [research.md](research.md).
 
 `[ ]` to do, `[x]` done. **(phone)** needs the iPhone. "Built and tested" and "seen working on the phone" are never mixed up.
 
-## Decisions for the user
+## Decisions (2026-12-24)
 
-| # | Question | Suggested |
+| Question | Answer | What follows |
 |---|---|---|
-| 1 | Is the 5s jailbroken, or may it be? | Decides how we install. A free Apple ID works for 7 days at a time, and **an expired app does not open, not even offline**. With a jailbreak and AppSync it stays |
-| 2 | What does "offline" cover: your own files, songs saved from YouTube, or both? | Own files first (M1). Saving from YouTube is its own milestone (M5), so it can be left out |
-| 3 | Which player do you use now, and where are its songs? | Decides how songs get in |
-| 4 | Is it fine without a Google account? | Yes. Public and unlisted playlists open from a link; private ones and Liked songs do not |
+| The phone | iOS 12.5.8, not jailbroken | Installed with a free Apple ID, renewed within every 7 days. **An expired app does not open, not even offline**; renewing it in place should keep its songs (checked in M0) |
+| Offline | Own files **and** songs saved from YouTube | M1 and M5 are both in |
+| Present player | Apple's own Music app | Read its library where it is, so nothing has to be copied |
+| Google account | None | Public and unlisted playlists open from a link; private ones and Liked songs do not |
 
-On question 2: using YouTube this way is against its terms, and saving songs more clearly so. It may also be against
-copyright law, depending on the country. If built, it is for personal use, and no songs go into this public repository.
+Using YouTube this way is against its terms, and saving songs more clearly so. It may also be against copyright law, depending
+on the country. It is for personal use, and no songs go into this public repository.
+
+**Open:** are the songs in the Music app the user's own (synced or bought), or from an Apple Music subscription?
+Subscription songs are copy-protected: our player cannot play them, and we do not try to get around that.
+
+### Staying installed
+
+1. **Free Apple ID, renewed weekly over USB** from the Ubuntu PC with xtool, which Vidya's iPhone build already uses.
+   Whether it works on iOS 12 is not known; M0 finds out. Sideloadly on Windows is the second try.
+2. **Paid Apple developer account:** renewed once a year, for 99 US dollars.
+3. **Jailbreak with AppSync:** no expiry, but more risk. Only if the user wants it.
+
+Start with 1. Decide about 2 and 3 only when renewing becomes a nuisance.
 
 ## Design
 
@@ -32,8 +44,9 @@ Song (id, title, artist, album, length, artwork)
   -> Player       one AVPlayer: queue, shuffle, repeat, lock screen, calls, headphones
 ```
 
-- **Own files** come in over USB, from the Files app or by "Open in". Songs synced with iTunes are read from the phone's
-  music library where they have no copy protection.
+- **Own files** are first of all those in the Music app: `MPMediaQuery` lists them after the user allows it, and `AVPlayer`
+  plays them from where they are. Songs without a file address (protected, or only in the cloud) are shown greyed out.
+  More files come in over USB, from the Files app or by "Open in".
 - **YouTube sound** is audio-only HLS (AAC, about 130 kbps, 1 MB a minute) given to `AVPlayer`. Not the direct files,
   which stopped after about 1 MB in OldTube's test at home.
 - **Songs saved from YouTube**: fetch the HLS segments, remove their ID3 headers, and write one plain `.m4a`. The writer is
@@ -52,22 +65,24 @@ The look is a step of its own: three concepts, you choose, then it is built. No 
 
 ## Milestones
 
-### M0: Two questions that can sink the project
+### M0: Questions that can sink the project
 
-- [ ] **(phone)** Install an empty arm64 app and open it again after a week or a restart, by the route chosen in question 1
+- [ ] **(phone)** Install an empty arm64 app, with a free Apple ID; then renew it in place and check that its files are still there
 - [ ] **(phone)** Play five YouTube songs in full, through HLS, on the home Wi-Fi, with the screen locked
+- [ ] **(phone)** List the songs of the Music app, count the ones that can be played, and play one
 - [ ] Move over OldTube's core and its tests
 
-**Done when** both work. If only the second fails, the app goes on as an offline player.
+**Done when** all of it works. If only YouTube fails, the app goes on as an offline player.
 
 ### M1: Offline player
 
 - [ ] Core: queue with shuffle and repeat; library file; sorting; reading tags
-- [ ] App: import files; read the iTunes library; plain lists; now playing
-- [ ] App: background, lock screen, headphone buttons, calls, unplugging
+- [ ] App: the Music app's songs, albums, artists and playlists; plain lists; now playing
+- [ ] App: import other files
+- [ ] App: background, lock screen, headphone buttons, calls, unplugging; days left until the app expires
 - [ ] **(phone)** An hour in flight mode
 
-**Done when** it replaces the old player for your own files. Its look is still plain.
+**Done when** it can replace the Music app for your own songs. Its look is still plain.
 
 ### M2: The look
 
@@ -87,7 +102,7 @@ The look is a step of its own: three concepts, you choose, then it is built. No 
 
 - [ ] Make, reorder and delete playlists that mix both kinds; favourites; recently played
 
-### M5: Songs saved from YouTube (only if question 2 says so)
+### M5: Songs saved from YouTube
 
 - [ ] Core: segments to `.m4a`, checked on Linux with `ffprobe`
 - [ ] App: save a song, album or playlist; progress; space used; delete. One download at a time
@@ -104,8 +119,7 @@ The look is a step of its own: three concepts, you choose, then it is built. No 
 | Risk | Handling |
 |---|---|
 | YouTube refuses songs, as it did at times on the iPad | Your own and saved songs always play. Client names sit in a replaceable file |
-| The app expires every 7 days without a jailbreak | Settle it in M0. The other way is a paid Apple developer account |
-| Jailbreak support for 12.5.8: the sources found disagree | Check the jailbreak's own page first; try nothing on the phone before a backup |
+| The app expires every 7 days | See "Staying installed". The app shows the days left. Apple's Music app stays as the spare |
 | HLS sound alone behaves differently on iOS 12 | M0 tests it before any screen is built |
 | YouTube Music changes its pages | Parsers look for items anywhere in a reply, as in OldTube |
 | 1 GB of memory, a slow A7 | Artwork scaled down off the main thread, small caches |
