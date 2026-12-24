@@ -1,0 +1,7 @@
+*.ipa
+.DS_Store
+.theos/
+packages/
+build/
+clients.json
+report.txt

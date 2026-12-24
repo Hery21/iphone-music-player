@@ -1,0 +1,8 @@
+Package: io.github.hery21.musicplayer
+Name: Music Test
+Version: 0.1.0
+Architecture: iphoneos-arm
+Depends: firmware (>= 12.0)
+Maintainer: Hery21
+Section: Multimedia
+Description: Tests what a music player can do on an iPhone 5s

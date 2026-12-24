@@ -2,7 +2,7 @@
 
 **Goal:** a good-looking music player for one iPhone 5s (iOS 12), that plays music stored on the phone and YouTube Music.
 
-**Status (2026-12-24): decided with the user. Nothing is built.** Background: [research.md](research.md).
+**Status (2026-12-24): the test app for M0 is built, and not yet seen on the phone.** See [test-app.md](test-app.md). Background: [research.md](research.md).
 
 `[ ]` to do, `[x]` done. **(phone)** needs the iPhone. "Built and tested" and "seen working on the phone" are never mixed up.
 
@@ -18,8 +18,7 @@
 Using YouTube this way is against its terms, and saving songs more clearly so. It may also be against copyright law, depending
 on the country. It is for personal use, and no songs go into this public repository.
 
-**Open:** are the songs in the Music app the user's own (synced or bought), or from an Apple Music subscription?
-Subscription songs are copy-protected: our player cannot play them, and we do not try to get around that.
+The songs in the Music app are the user's own, so they should have no copy protection.
 
 ### Staying installed
 
@@ -70,7 +69,8 @@ The look is a step of its own: three concepts, you choose, then it is built. No 
 - [ ] **(phone)** Install an empty arm64 app, with a free Apple ID; then renew it in place and check that its files are still there
 - [ ] **(phone)** Play five YouTube songs in full, through HLS, on the home Wi-Fi, with the screen locked
 - [ ] **(phone)** List the songs of the Music app, count the ones that can be played, and play one
-- [ ] Move over OldTube's core and its tests
+- [x] Move over the parts of OldTube's core that music needs, with their tests
+- [x] A test app for the three phone tasks above
 
 **Done when** all of it works. If only YouTube fails, the app goes on as an offline player.
 
