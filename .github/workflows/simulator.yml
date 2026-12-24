@@ -1,0 +1,23 @@
+# Pictures of the app's screens, for developing without a Mac or the phone. See tools/simulator.sh.
+name: simulator
+on:
+  push:
+    paths: ["Sources/**", "Resources/**", "tools/simulator.sh", ".github/workflows/simulator.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: simulator-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  screens:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/simulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: build/screens
+          retention-days: 7
