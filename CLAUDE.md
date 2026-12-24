@@ -7,7 +7,8 @@ Read [docs/plan.md](docs/plan.md) first: decisions, design and milestones; its c
 working on the phone. Then
 [docs/research.md](docs/research.md) for how OldTube and ytm-rs do it.
 
-- `THEOS=~/theos make -C Tests`: core tests, on Linux. Run before every commit.
+- `tools/check.sh`: core tests on Linux, and the build. Run before every commit, and commit only if it succeeds.
+- `THEOS=~/theos make -C Tests`: only the core tests.
 - Pushing starts `tools/simulator.sh` on a Mac of GitHub's, which draws every screen in Apple's simulator. The pictures are the
   run's artifact "screens". Look at them after changing a look; add new screens to `Sources/App/PLDemo.m`.
 - `THEOS=~/theos make clean package`: builds `packages/*.ipa`. Check that the file is there. Needs the iOS 12.4 SDK.

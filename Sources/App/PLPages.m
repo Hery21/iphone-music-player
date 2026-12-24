@@ -328,7 +328,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
                         PLLog(@"YouTube Music: %@", PLDescribe(readError));
                         // What is there stays, without a note such as "Loading…".
                         NSMutableArray *before = [page.rows mutableCopy];
-                        while (before.count && [before.lastObject kind] == PLRowNote) [before removeLastObject];
+                        while (before.count && [(PLRow *)before.lastObject kind] == PLRowNote) [before removeLastObject];
                         page.rows = [before arrayByAddingObject:[PLRow noteWithText:readError.localizedDescription ?: @"It did not work."]];
                         return [page changed];
                     }
