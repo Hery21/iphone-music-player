@@ -56,11 +56,16 @@ Song (id, title, artist, album, length, artwork)
 
 Portrait, 320 x 568 points, main controls within reach of a thumb.
 
-1. **Library**: songs, albums, artists, playlists; "On this phone" filter
-2. **Search**: YouTube Music and the phone together; empty, it shows charts and moods
-3. **Now playing**: large artwork, seek bar, queue, lyrics. A small player stays at the bottom of the other screens
+1. **Songs**, the first screen, and 2. **Playlists**: the user picks music by song or by playlist. Albums and artists are
+   filters of Songs
+3. **Search**: YouTube Music and the phone together; empty, it shows charts and moods
+4. **Now playing**: seek bar, queue, lyrics. A small player stays at the bottom of the other screens
 
-The look is a step of its own: three concepts, you choose, then it is built. No pixel art or rabbit; those are OldTube's.
+Navigation has icons with words. Dark and light, chosen in the app, as iOS 12 has no dark mode. The user misses exactly
+these in Apple's Music app: dark mode, icons and lyrics.
+
+The look: a **retro device**, the user's choice of direction. Three concepts are drawn (2026-12-24): Disc, Tape and Wheel; the
+user has yet to choose. No pixel art or rabbit; those are OldTube's.
 
 ## Milestones
 
@@ -79,6 +84,7 @@ The look is a step of its own: three concepts, you choose, then it is built. No 
 - [ ] Core: queue with shuffle and repeat; library file; sorting; reading tags
 - [ ] App: the Music app's songs, albums, artists and playlists; plain lists; now playing
 - [ ] App: import other files
+- [ ] Lyrics: those stored in the file, else from LRCLib, kept for offline use
 - [ ] App: background, lock screen, headphone buttons, calls, unplugging; days left until the app expires
 - [ ] **(phone)** An hour in flight mode
 
@@ -86,8 +92,9 @@ The look is a step of its own: three concepts, you choose, then it is built. No 
 
 ### M2: The look
 
-- [ ] Three concepts as pictures at the phone's real size; you choose
-- [ ] Library, now playing, small player and icon in that look
+- [x] Three concepts as pictures at the phone's real size
+- [ ] You choose one
+- [ ] Songs, playlists, now playing, lyrics, small player and icon in that look, dark and light
 
 ### M3: YouTube Music
 
@@ -110,7 +117,7 @@ The look is a step of its own: three concepts, you choose, then it is built. No 
 
 ### M6: Comfort
 
-- [ ] Lyrics from LRCLib, kept for offline use; sleep timer; choice of accent colour
+- [ ] Sleep timer
 
 **Not planned:** Google sign-in, video, Opus, crossfade, equaliser, casting, podcasts, App Store.
 
