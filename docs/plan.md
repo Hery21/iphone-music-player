@@ -2,7 +2,9 @@
 
 **Goal:** a good-looking music player for one iPhone 5s (iOS 12), that plays music stored on the phone and YouTube Music.
 
-**Status (2026-12-24): the test app for M0 is built, and not yet seen on the phone.** See [test-app.md](test-app.md). Background: [research.md](research.md).
+**Status (2026-12-24): milestones M1 to M6 are built, before M0 could be tried on the phone, because the user has no laptop at
+hand.** The core is tested on Linux, the screens were seen in Apple's simulator. Nothing was seen on the phone. Next: the
+checklist in [using.md](using.md), beginning with M0. Background: [research.md](research.md).
 
 `[ ]` to do, `[x]` done. **(phone)** needs the iPhone. "Built and tested" and "seen working on the phone" are never mixed up.
 
@@ -32,7 +34,7 @@ Start with 1. Decide about 2 and 3 only when renewing becomes a nuisance.
 ## Design
 
 - **Objective-C, UIKit, Theos on Ubuntu**, no dependencies: `TARGET := iphone:clang:12.4:12.0`, `ARCHS := arm64`. OldTube's
-  code moves over unchanged, and Vidya already has an arm64 iPhone build with Theos. FilmCam's route (Swift on GitHub's
+  code moves over, and Vidya already has an arm64 iPhone build with Theos. FilmCam's route (Swift on GitHub's
   Macs) had not been compiled yet according to its README, and each try takes minutes.
 - **`Sources/Core`**: Foundation only, tested on Linux. **`Sources/App`**: thin, checked on the phone.
 - **One queue, two kinds of song.** Screens and the queue do not know where a song comes from:
@@ -104,11 +106,11 @@ How it stays one app:
 
 - [x] Core: queue with shuffle and repeat
 - [x] Core: read lyrics with times, and ask LRCLib for them (its replies are tested with made-up data only)
-- [ ] Core: library file; sorting; reading tags
-- [ ] App: the Music app's songs, albums, artists and playlists; plain lists; now playing
-- [ ] App: import other files
-- [ ] Lyrics: those stored in the file, else from LRCLib, kept for offline use
-- [ ] App: background, lock screen, headphone buttons, calls, unplugging; days left until the app expires
+- [x] Core: library file; sorting
+- [x] App: the Music app's songs, albums, artists and playlists; now playing
+- [x] App: import other files, with their tags
+- [x] Lyrics: those stored in the file, else from LRCLib, kept for offline use
+- [x] App: background, lock screen, headphone buttons, calls, unplugging; the day the app expires
 - [ ] **(phone)** An hour in flight mode
 
 **Done when** it can replace the Music app for your own songs. Its look is still plain.
@@ -118,34 +120,34 @@ How it stays one app:
 - [x] Three concepts as pictures at the phone's real size
 - [x] You choose: Tape and Wheel
 - [x] Search, open playlist and settings drawn for both
-- [ ] `PLPage`, and the change between looks while a song plays
-- [ ] Tape: all screens, dark and light
-- [ ] Wheel: all screens, dark and light; the wheel with acceleration for long lists
-- [ ] App icon
+- [x] `PLPage`, and the change between looks while a song plays
+- [x] Tape: all screens, dark and light
+- [x] Wheel: all screens, dark and light; the wheel with acceleration for long lists
+- [x] App icon
 - [ ] **(phone)** Reels and wheel move smoothly on the A7; the wheel is comfortable with one thumb
 
 ### M3: YouTube Music
 
-- [ ] Core: parse search, albums, artists, playlists and radio (hand-written test data only)
-- [ ] App: search, album, artist and playlist screens; playlist from a link
-- [ ] App: get the next song ready early; new address at most twice; then skip, with the reason
-- [ ] App: radio when the queue ends; even loudness
+- [x] Core: parse search, albums, artists, playlists and radio (hand-written test data, and tried on real replies)
+- [x] App: search, album, artist and playlist screens; playlist from a link
+- [x] App: get the next song ready early; new address at most twice; then skip, with the reason
+- [x] App: radio when the queue ends; even loudness
 
 **Done when** you search a song, tap it, lock the phone, and music goes on for an hour.
 
 ### M4: Playlists of your own
 
-- [ ] Make, reorder and delete playlists that mix both kinds; favourites; recently played
+- [x] Make, reorder and delete playlists that mix both kinds; favourites; recently played
 
 ### M5: Songs saved from YouTube
 
-- [ ] Core: segments to `.m4a`, checked on Linux with `ffprobe`
-- [ ] App: save a song, album or playlist; progress; space used; delete. One download at a time
+- [x] Core: segments to `.m4a`, checked with `ffmpeg`: the sound comes out identical
+- [x] App: save a song, album or playlist; progress; space used; delete. One download at a time
 - [ ] **(phone)** A saved album plays in flight mode, and seeking lands in the right place
 
 ### M6: Comfort
 
-- [ ] Sleep timer
+- [x] Sleep timer
 
 **Not planned:** Google sign-in, video, Opus, crossfade, equaliser, casting, podcasts, App Store.
 

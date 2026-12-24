@@ -18,10 +18,13 @@ xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl install "$device" "$app"
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Resources/Info.plist)
 SIMCTL_CHILD_PL_DEMO=1 xcrun simctl launch --console-pty "$device" "$bundle" > build/screens/log.txt 2>&1 &
+running=$!
 for _ in $(seq 60); do
     grep -q 'DONE' build/screens/log.txt && break
+    kill -0 $running 2>/dev/null || break
     sleep 3
 done
 data=$(xcrun simctl get_app_container "$device" "$bundle" data)
 cp "$data"/Documents/*.png "$data"/Documents/report.txt build/screens/ 2>/dev/null || true
 ls -la build/screens
+grep -q 'DONE' build/screens/log.txt || { echo "The app stopped before all screens were drawn:"; head -c 4000 build/screens/log.txt; exit 1; }

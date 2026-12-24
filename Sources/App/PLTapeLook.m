@@ -481,12 +481,12 @@ static UIFont *NoteFont(void) {
         button.accessibilityLabel = PLTabNames[i];
         [button addTarget:self action:@selector(tabWasPicked:) forControlEvents:UIControlEventTouchUpInside];
         UIImageView *icon = [[UIImageView alloc] initWithImage:PLIcon(PLTabIcons[i], 22)];
-        icon.tag = 1;
+        icon.tag = 101;
         [button addSubview:icon];
         UILabel *label = [self labelIn:button font:PLTapeFont(13, PLWeightSemiBold) color:palette.dim];
         label.text = PLTabNames[i];
         label.textAlignment = NSTextAlignmentCenter;
-        label.tag = 2;
+        label.tag = 102;
         [self.tabs addSubview:button];
         [buttons addObject:button];
     }
@@ -502,8 +502,8 @@ static UIFont *NoteFont(void) {
     UIButton *close = PLIconButton(@"down", 24, @"Close", self, @selector(closePlaying));
     UIButton *queue = PLIconButton(@"queue", 24, @"Up next", self.host, @selector(openQueue));
     close.tintColor = queue.tintColor = palette.ink;
-    close.tag = 1;
-    queue.tag = 2;
+    close.tag = 101;
+    queue.tag = 102;
     [view addSubview:close];
     [view addSubview:queue];
     self.playingFrom = [self labelIn:view font:PLTapeFont(17, PLWeightSemiBold) color:palette.ink];
@@ -576,8 +576,8 @@ static UIFont *NoteFont(void) {
     CGFloat tab = size.width / 4;
     for (UIButton *button in self.tabButtons) {
         button.frame = CGRectMake(button.tag * tab, 0, tab, TabsHeight);
-        [button viewWithTag:1].frame = CGRectMake((tab - 22) / 2, 7, 22, 22);
-        [button viewWithTag:2].frame = CGRectMake(0, 31, tab, 17);
+        [button viewWithTag:101].frame = CGRectMake((tab - 22) / 2, 7, 22, 22);
+        [button viewWithTag:102].frame = CGRectMake(0, 31, tab, 17);
     }
     self.mini.frame = CGRectMake(10, size.height - TabsHeight - MiniHeight - 6, size.width - 20, MiniHeight);
     self.miniStripe.frame = CGRectMake(0, 0, 10, MiniHeight);
@@ -590,8 +590,8 @@ static UIFont *NoteFont(void) {
     // Now playing. On a taller phone the cassette and the space around it grow.
     self.playing.frame = self.words.frame = self.view.bounds;
     CGFloat extra = MAX(0, size.height - 568) / 4;
-    [self.playing viewWithTag:1].frame = CGRectMake(8, StatusBar, 44, 44);
-    [self.playing viewWithTag:2].frame = CGRectMake(size.width - 52, StatusBar, 44, 44);
+    [self.playing viewWithTag:101].frame = CGRectMake(8, StatusBar, 44, 44);
+    [self.playing viewWithTag:102].frame = CGRectMake(size.width - 52, StatusBar, 44, 44);
     self.playingFrom.frame = CGRectMake(56, StatusBar, size.width - 112, 44);
     CGFloat cassetteWidth = size.width - 24, y = StatusBar + 46 + extra;
     self.cassette.frame = CGRectMake(12, y, cassetteWidth, round(cassetteWidth * 0.64));
@@ -672,7 +672,7 @@ static UIFont *NoteFont(void) {
     for (UIButton *button in self.tabButtons) {
         UIColor *color = button.tag == self.host.tab ? self.palette.accent : self.palette.dim;
         button.tintColor = color;
-        [(UILabel *)[button viewWithTag:2] setTextColor:color];
+        [(UILabel *)[button viewWithTag:102] setTextColor:color];
         button.selected = button.tag == self.host.tab;
     }
     self.table.tableHeaderView = page.kind == PLPageOpen ? [self headerOfPage:page] : nil;

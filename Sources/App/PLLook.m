@@ -211,6 +211,7 @@ NSString *const PLTabIcons[4] = { @"songs", @"lists", @"search", @"gear" };
 @implementation PLFilterBar
 
 - (void)showPage:(PLPage *)page palette:(PLPalette *)palette font:(UIFont *)font height:(CGFloat)height corner:(CGFloat)corner {
+    if (!self.page) self.contentOffset = CGPointMake(-self.contentInset.left, 0);
     self.page = page;
     self.showsHorizontalScrollIndicator = NO;
     for (UIView *view in self.subviews) [view removeFromSuperview];

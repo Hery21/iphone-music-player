@@ -625,7 +625,7 @@ static const CGFloat RuledLine = 34;
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
         UILabel *label = PLLabel(nil, nil);
         label.numberOfLines = 0;
-        label.tag = 1;
+        label.tag = 101;
         label.translatesAutoresizingMaskIntoConstraints = NO;
         [cell.contentView addSubview:label];
         CGFloat gap = self.onPaper ? 0 : 5;
@@ -642,7 +642,7 @@ static const CGFloat RuledLine = 34;
 
 - (void)styleCell:(UITableViewCell *)cell at:(NSUInteger)index {
     if (!cell) return;
-    UILabel *label = [cell.contentView viewWithTag:1];
+    UILabel *label = [cell.contentView viewWithTag:101];
     BOOL isCurrent = index == self.current && self.lines.count, isPlain = !self.isTimed;
     NSString *text = self.lines.count ? self.lines[index].text : self.note;
     NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];

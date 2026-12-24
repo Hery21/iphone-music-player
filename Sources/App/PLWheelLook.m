@@ -398,12 +398,12 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
         button.accessibilityLabel = PLTabNames[i];
         [button addTarget:self action:@selector(tabWasPicked:) forControlEvents:UIControlEventTouchUpInside];
         UIImageView *icon = [[UIImageView alloc] initWithImage:PLIcon(PLTabIcons[i], 20)];
-        icon.tag = 1;
+        icon.tag = 101;
         [button addSubview:icon];
         UILabel *label = [self labelIn:button size:13 weight:PLWeightSemiBold color:nil];
         label.text = PLTabNames[i];
         label.textAlignment = NSTextAlignmentCenter;
-        label.tag = 2;
+        label.tag = 102;
         [self.tabs addSubview:button];
         [buttons addObject:button];
     }
@@ -544,8 +544,8 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     self.tabs.frame = CGRectMake(0, 0, width, 50);
     for (UIButton *button in self.tabButtons) {
         button.frame = CGRectMake(button.tag * width / 4, 0, width / 4, 50);
-        [button viewWithTag:1].frame = CGRectMake((width / 4 - 20) / 2, 7, 20, 20);
-        [button viewWithTag:2].frame = CGRectMake(0, 29, width / 4, 17);
+        [button viewWithTag:101].frame = CGRectMake((width / 4 - 20) / 2, 7, 20, 20);
+        [button viewWithTag:102].frame = CGRectMake(0, 29, width / 4, 17);
     }
     self.header.hidden = !canGoBack;
     self.header.frame = CGRectMake(0, 0, width, y);
@@ -604,7 +604,7 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     for (UIButton *button in self.tabButtons) {
         UIColor *color = button.tag == self.host.tab ? self.palette.ink : self.palette.dim;
         button.tintColor = color;
-        [(UILabel *)[button viewWithTag:2] setTextColor:color];
+        [(UILabel *)[button viewWithTag:102] setTextColor:color];
         button.selected = button.tag == self.host.tab;
     }
     self.headerTitle.text = page.title;

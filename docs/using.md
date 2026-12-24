@@ -1,0 +1,77 @@
+# Install, use and test
+
+**State: built, with the core tested on Linux and the screens seen in Apple's simulator. Not yet seen on the phone.** What is
+proven where is in the checklist below.
+
+## Install, from the Ubuntu PC
+
+xtool must be logged in with your Apple ID, as for Vidya. Connect only the iPhone 5s, unlock it, and trust the PC.
+
+```bash
+xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.2.0.ipa
+```
+
+Then on the phone: Settings, General, Device Management (or Profiles), your Apple ID, Trust.
+
+A free Apple ID lets the app open for 7 days. Install the same file again before then, **without deleting the app**: lists and saved
+songs should stay. The date is in the app under Settings.
+
+To build it yourself: `install-sdk iPhoneOS12.4` once (in `~/theos/bin`), then `THEOS=~/theos make clean package`.
+
+## Use
+
+- Your songs come from the Music app. Sound files can also be opened with this app, or copied over USB.
+- Hold a song for more: play it next, add it to a playlist, save it.
+- Search finds songs on the phone and on YouTube Music. A tick means it is on the phone.
+- Paste a YouTube link into Search to open it.
+- Settings changes between Tape and Wheel, and between dark and light.
+- Wheel: turn to move, the middle chooses, holding it shows more, Menu goes back and on a tab's first page to the next tab.
+  Holding play shows the song. While a song plays, turning changes the volume, and the middle shows the lyrics.
+
+## Test on the phone
+
+☐ not yet seen, ✓ seen working (with date), ✗ seen failing.
+
+**First, the questions that can sink the project**
+
+- ☐ It installs and opens
+- ☐ Installed again a day later: Settings, "App opens until", says that its files are from the first day
+- ☐ Songs shows your music, and a song plays
+- ☐ On the home Wi-Fi: search, tap a song, lock the phone, and leave it for five songs
+
+Then Settings, App opens until, Send the report. It says how each song played. Read it before passing it on.
+
+| In the report | Means |
+|---|---|
+| played to the end … (sound only, …, in the background) | What we want |
+| played to the end … (with picture, …) | Sound alone did not open. It works, but uses more data |
+| LOGIN_REQUIRED … | YouTube's bot check. Try once more another day |
+| stood still / getting a new address | The stream broke off |
+
+**The player**
+
+- ☐ Lock screen: title, cover, pause, next, previous, and moving within the song
+- ☐ Headphone button; pulling the headphones out pauses; a call pauses and then goes on
+- ☐ Shuffle, repeat all, repeat one; Up next, and moving songs in it
+- ☐ Closing and opening the app brings the song back, paused
+- ☐ After the last song from YouTube, similar ones follow
+- ☐ Sleep timer
+
+**Offline**
+
+- ☐ Save a song and an album; both play in flight mode, and moving within a song lands in the right place
+- ☐ Songs stay after installing the app again
+
+**Looks**
+
+- ☐ Tape: the reels turn without stutter and fill as the song goes on; keys go down
+- ☐ Wheel: turning is precise when slow and quick when fast; pressing a key does not turn; usable with one thumb
+- ☐ Changing the look while a song plays does not interrupt it
+- ☐ Lyrics follow the song; tapping a line goes there
+- ☐ Long lists scroll smoothly; the letters at the side work
+
+**At the end**
+
+- ☐ An hour of use without a crash or getting slower
+
+The log over USB: `idevicesyslog -m 'MT '`

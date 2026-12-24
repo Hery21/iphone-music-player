@@ -3,14 +3,19 @@
 A personal music player for the user's own **iPhone 5s** (arm64, 1 GB, iOS 12.5.8, not jailbroken): songs on the phone and
 YouTube Music. Objective-C and UIKit, built on Linux with Theos, installed over USB with a free Apple ID. No store.
 
-Read [docs/plan.md](docs/plan.md) first: decisions, design and milestones; its checkboxes are the record of progress. Then
+Read [docs/plan.md](docs/plan.md) first: decisions, design and milestones; its checkboxes are the record of progress. [docs/using.md](docs/using.md) says what was seen
+working on the phone. Then
 [docs/research.md](docs/research.md) for how OldTube and ytm-rs do it.
 
 - `THEOS=~/theos make -C Tests`: core tests, on Linux. Run before every commit.
+- Pushing starts `tools/simulator.sh` on a Mac of GitHub's, which draws every screen in Apple's simulator. The pictures are the
+  run's artifact "screens". Look at them after changing a look; add new screens to `Sources/App/PLDemo.m`.
 - `THEOS=~/theos make clean package`: builds `packages/*.ipa`. Check that the file is there. Needs the iOS 12.4 SDK.
 
 Rules, the same as in OldTube (`yt-old-idevice`):
 
+- Two looks, Tape and Wheel, draw the same `PLPage`s. What a page has and does goes into `PLPages`, never into a look. A
+  feature is done when it works in both.
 - Logic goes in `Sources/Core`: Foundation only, tested first, and without ARC, blocks, `array[i]`, `dict[key]`, `@YES` or
   `@(n)`, because the tests run on GNUstep. `Sources/App` stays thin.
 - Say "built and tested" or "seen working on the phone", never one for the other.
