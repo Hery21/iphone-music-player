@@ -64,8 +64,29 @@ Portrait, 320 x 568 points, main controls within reach of a thumb.
 Navigation has icons with words. Dark and light, chosen in the app, as iOS 12 has no dark mode. The user misses exactly
 these in Apple's Music app: dark mode, icons and lyrics.
 
-The look: a **retro device**, the user's choice of direction. Three concepts are drawn (2026-12-24): Disc, Tape and Wheel; the
-user has yet to choose. No pixel art or rabbit; those are OldTube's.
+### Two looks
+
+The user chose a retro device, and of three concepts **both Tape and Wheel** (2026-12-24; Disc is dropped). Settings changes
+between them, and between dark and light, at once and without interrupting the song.
+
+| | Tape | Wheel |
+|---|---|---|
+| Like | A cassette deck | A click-wheel player |
+| Playlists | Tape spines with handwritten labels | A list with covers |
+| Now playing | A cassette whose reels follow the song | Cover, title and seek bar above the wheel |
+| Lyrics | Lined paper | The player's screen |
+| Input | Touch | The wheel moves the selection, the centre picks, Menu goes back; touching the list works too |
+| Fonts | Barlow Condensed, Patrick Hand | Archivo |
+
+How it stays one app:
+
+- **Shared:** player, queue, library, search, lyrics, and what each screen lists and does (`PLPage`: a title, rows, and an
+  action for each). No look decides anything about music.
+- **Per look:** one root view controller that draws a page, now playing and lyrics. Changing the look replaces only that,
+  and opens the page that was open.
+- A feature is done when it works in both. New pages need no code in the looks unless they need a new kind of row.
+- Drawn by code with Core Graphics and layers, in a palette for dark and one for light; no pictures. The fonts are under
+  the SIL Open Font License and come with their licence files.
 
 ## Milestones
 
@@ -81,7 +102,9 @@ user has yet to choose. No pixel art or rabbit; those are OldTube's.
 
 ### M1: Offline player
 
-- [ ] Core: queue with shuffle and repeat; library file; sorting; reading tags
+- [x] Core: queue with shuffle and repeat
+- [x] Core: read lyrics with times, and ask LRCLib for them (its replies are tested with made-up data only)
+- [ ] Core: library file; sorting; reading tags
 - [ ] App: the Music app's songs, albums, artists and playlists; plain lists; now playing
 - [ ] App: import other files
 - [ ] Lyrics: those stored in the file, else from LRCLib, kept for offline use
@@ -93,8 +116,13 @@ user has yet to choose. No pixel art or rabbit; those are OldTube's.
 ### M2: The look
 
 - [x] Three concepts as pictures at the phone's real size
-- [ ] You choose one
-- [ ] Songs, playlists, now playing, lyrics, small player and icon in that look, dark and light
+- [x] You choose: Tape and Wheel
+- [x] Search, open playlist and settings drawn for both
+- [ ] `PLPage`, and the change between looks while a song plays
+- [ ] Tape: all screens, dark and light
+- [ ] Wheel: all screens, dark and light; the wheel with acceleration for long lists
+- [ ] App icon
+- [ ] **(phone)** Reels and wheel move smoothly on the A7; the wheel is comfortable with one thumb
 
 ### M3: YouTube Music
 
@@ -129,4 +157,5 @@ user has yet to choose. No pixel art or rabbit; those are OldTube's.
 | The app expires every 7 days | See "Staying installed". The app shows the days left. Apple's Music app stays as the spare |
 | HLS sound alone behaves differently on iOS 12 | M0 tests it before any screen is built |
 | YouTube Music changes its pages | Parsers look for items anywhere in a reply, as in OldTube |
+| Two looks are twice the screens to build and test | Pages are shared, looks only draw. Tape is finished first, then Wheel |
 | 1 GB of memory, a slow A7 | Artwork scaled down off the main thread, small caches |
