@@ -111,6 +111,7 @@ static PLSong *SongOfFile(NSURL *file) {
         return;
     }
     self.isReading = YES;
+    if (!self.phoneSongs.count) [self changed]; // The page says that songs are on their way.
     [MPMediaLibrary requestAuthorization:^(MPMediaLibraryAuthorizationStatus status) {
         dispatch_async(self.queue, ^{ [self readWithMusicApp:status == MPMediaLibraryAuthorizationStatusAuthorized]; });
     }];

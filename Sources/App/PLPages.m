@@ -307,7 +307,11 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
     __weak PLPage *weakPage = page;
     // Held by the request on its way and by `loadMore`, and gone with them.
     __block __weak void (^weakLoad)(NSURLRequest *) = nil;
-    void (^show)(void) = ^{ weakPage.rows = songs.count + cards.count ? makeRows(songs, cards) : @[ [PLRow noteWithText:@"Nothing found."] ]; };
+    // `makeRows` may add songs from this phone, so ask it even if YouTube found nothing.
+    void (^show)(void) = ^{
+        NSArray *rows = makeRows(songs, cards);
+        weakPage.rows = rows.count ? rows : @[ [PLRow noteWithText:@"Nothing found."] ];
+    };
     // A later request for the same page replaces this one.
     NSObject *token = [[NSObject alloc] init];
     page.token = token;
@@ -322,7 +326,9 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
                     if (!page || page.token != token) return;
                     if (!part) {
                         PLLog(@"YouTube Music: %@", PLDescribe(readError));
-                        NSArray *before = songs.count + cards.count ? page.rows : @[];
+                        // What is there stays, without a note such as "Loading…".
+                        NSMutableArray *before = [page.rows mutableCopy];
+                        while (before.count && [before.lastObject kind] == PLRowNote) [before removeLastObject];
                         page.rows = [before arrayByAddingObject:[PLRow noteWithText:readError.localizedDescription ?: @"It did not work."]];
                         return [page changed];
                     }

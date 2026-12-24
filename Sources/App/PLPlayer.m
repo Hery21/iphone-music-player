@@ -213,13 +213,18 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
         [self endBackgroundTask];
         return [self changed];
     }
+    [self loadCover];
+    if (self.isPlaying) [self openSong];
+    [self changed];
+}
+
+- (void)loadCover {
+    PLSong *song = self.song;
     PLLoadCover(song, 300, ^(UIImage *image) {
         if (song != self.song || !image) return;
         self.cover = image;
         [self updateNowPlaying];
     });
-    if (self.isPlaying) [self openSong];
-    [self changed];
 }
 
 - (void)openSong {
@@ -234,6 +239,13 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
     if (file) {
         self.player.volume = (float)YTVolumeForLoudness(song.loudness);
         return [self openURL:file source:@"on this phone"];
+    }
+    if (!song.videoID && [PLStore shared].isReading) {
+        // Right after the start the songs are not known yet.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (turn == self.turn) [self openSong];
+        });
+        return;
     }
     if (!song.videoID) return [self failWithText:@"This song is no longer on this phone"];
     PLLoadStream(song.videoID, ^(PLStream *stream, NSError *error) {
@@ -259,6 +271,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
     double position = self.startPosition;
     self.startPosition = 0;
     if (position > 0) [self seekTo:position];
+    if (!self.cover) [self loadCover];
     [self changed];
 }
 

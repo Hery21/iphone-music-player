@@ -79,6 +79,8 @@ void PLLoadCover(PLSong *song, CGFloat points, void (^completion)(UIImage *image
     NSString *key = [NSString stringWithFormat:@"%.0f %@", points, song.songID];
     if (GiveKnown(key, completion)) return;
     MPMediaItem *item = [store musicItemOfSong:song];
+    // Right after the start the Music app's songs are not known yet. That must not be remembered as "no cover".
+    if (!item && !isSaved && !song.fileName) return completion(nil);
     NSURL *file = isSaved ? [store savedFileOfVideo:song.videoID extension:@"jpg"] : [store localURLOfSong:song];
     dispatch_async(Queue(), ^{
         UIImage *image = item     ? [item.artwork imageWithSize:CGSizeMake(points, points)]
