@@ -4,42 +4,73 @@
 #import <MediaPlayer/MediaPlayer.h>
 #import <UIKit/UIKit.h>
 
+#import "PLLibrary.h"
+#import "PLPictures.h"
 #import "PLReport.h"
+#import "PLSong.h"
+#import "PLStore.h"
 #import "PLStreamLoader.h"
+#import "PLText.h"
 #import "YTInnerTube.h"
+#import "YTJSON.h"
+#import "YTMusicPage.h"
+#import "YTPlayerInfo.h"
+
+NSNotificationName const PLPlayerDidChange = @"PLPlayerDidChange";
+NSNotificationName const PLPlayerDidMove = @"PLPlayerDidMove";
+NSNotificationName const PLPlayerDidSkip = @"PLPlayerDidSkip";
 
 /// A song that stands still this long, in seconds, is given up.
 static const NSTimeInterval Patience = 45;
+/// How often a song that was playing may get a new address before it is given up.
+static const NSUInteger MaxReloads = 2;
+/// After this many songs in a row that cannot be played, stop instead of trying the whole queue.
+static const NSUInteger MaxFailures = 3;
 
 // Undocumented, but the only way to give AVPlayer's own requests a user agent.
 static NSString *const AssetHeadersKey = @"AVURLAssetHTTPHeaderFieldsKey";
-
-@implementation PLTrack
-@end
-
-static NSString *Time(double seconds) {
-    return [NSString stringWithFormat:@"%d:%02d", (int)seconds / 60, (int)seconds % 60];
-}
+static NSString *const KeepsPlayingKey = @"keepsPlaying";
 
 @interface PLPlayer ()
 @property (nonatomic, strong) AVPlayer *player;
-@property (nonatomic, copy) NSArray<PLTrack *> *tracks;
-@property (nonatomic) NSUInteger index;
-@property (nonatomic, readwrite) BOOL wantsToPlay;
-@property (nonatomic, readwrite) double position;
+@property (nonatomic, strong) PLQueue *queue;
+@property (nonatomic) BOOL isPlaying;
+@property (nonatomic) double position;
+@property (nonatomic) double pretendedDuration;
+@property (nonatomic, copy) NSString *problem;
+/// Counts the times a song was begun, so that late answers for an earlier one can be told apart.
+@property (nonatomic) NSUInteger turn;
+/// The song is open in the player, or on its way there.
+@property (nonatomic) BOOL isOpen;
+/// Where to go once the song is ready.
+@property (nonatomic) double startPosition;
+@property (nonatomic) BOOL isSeeking;
 /// What to try if the present stream does not open.
 @property (nonatomic, strong) NSURL *fallback;
-@property (nonatomic, copy) NSString *streamName;
+@property (nonatomic, copy) NSString *source;
+@property (nonatomic) NSUInteger reloads;
+@property (nonatomic) NSUInteger failures;
+@property (nonatomic) BOOL preparedNext;
 @property (nonatomic, strong) NSDate *lastProgress;
 @property (nonatomic) BOOL wasInBackground;
+@property (nonatomic) BOOL pausedByInterruption;
+@property (nonatomic, strong) UIImage *cover;
 @property (nonatomic) UIBackgroundTaskIdentifier backgroundTask;
 @end
 
 @implementation PLPlayer
 
++ (PLPlayer *)shared {
+    static PLPlayer *player;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ player = [[PLPlayer alloc] init]; });
+    return player;
+}
+
 - (instancetype)init {
     self = [super init];
     if (!self) return nil;
+    [[NSUserDefaults standardUserDefaults] registerDefaults:@{ KeepsPlayingKey : @YES }];
     _player = [[AVPlayer alloc] init];
     _backgroundTask = UIBackgroundTaskInvalid;
     [_player addObserver:self forKeyPath:@"currentItem.status" options:0 context:NULL];
@@ -47,170 +78,319 @@ static NSString *Time(double seconds) {
     [_player addPeriodicTimeObserverForInterval:CMTimeMake(1, 2)
                                           queue:dispatch_get_main_queue()
                                      usingBlock:^(CMTime time) { [weakSelf timeIs:CMTimeGetSeconds(time)]; }];
-    [NSTimer scheduledTimerWithTimeInterval:5 repeats:YES block:^(NSTimer *timer) { [weakSelf checkForStandstill]; }];
-    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [NSTimer scheduledTimerWithTimeInterval:5 repeats:YES block:^(NSTimer *timer) { [weakSelf checkClock]; }];
     // AVFoundation may send these on any thread.
     void (^observe)(NSNotificationName, void (^)(NSNotification *)) = ^(NSNotificationName name, void (^block)(NSNotification *)) {
-        [center addObserverForName:name object:nil queue:[NSOperationQueue mainQueue] usingBlock:block];
+        [[NSNotificationCenter defaultCenter] addObserverForName:name object:nil queue:[NSOperationQueue mainQueue] usingBlock:block];
     };
     observe(AVPlayerItemDidPlayToEndTimeNotification, ^(NSNotification *notification) { [weakSelf itemDidEnd:notification]; });
     observe(AVPlayerItemFailedToPlayToEndTimeNotification, ^(NSNotification *notification) { [weakSelf itemDidStop:notification]; });
     observe(AVPlayerItemNewErrorLogEntryNotification, ^(NSNotification *notification) { [weakSelf itemDidLogError:notification]; });
-    [center addObserver:self selector:@selector(audioWasInterrupted:) name:AVAudioSessionInterruptionNotification object:nil];
-    [center addObserver:self selector:@selector(audioRouteDidChange:) name:AVAudioSessionRouteChangeNotification object:nil];
+    observe(AVAudioSessionInterruptionNotification, ^(NSNotification *notification) { [weakSelf audioWasInterrupted:notification]; });
+    observe(AVAudioSessionRouteChangeNotification, ^(NSNotification *notification) { [weakSelf audioRouteDidChange:notification]; });
+    observe(AVAudioSessionMediaServicesWereResetNotification, ^(NSNotification *notification) { [weakSelf soundSystemWasReset]; });
     [self addRemoteCommands];
     return self;
 }
 
-- (PLTrack *)track {
-    return self.index < self.tracks.count ? self.tracks[self.index] : nil;
+- (PLSong *)song {
+    return [self.queue currentItem];
 }
 
 - (double)duration {
+    if (self.pretendedDuration > 0) return self.pretendedDuration;
     double duration = CMTimeGetSeconds(self.player.currentItem.duration);
-    return isfinite(duration) ? duration : 0;
+    return isfinite(duration) && duration > 0 ? duration : self.song.duration;
+}
+
+- (BOOL)isLoading {
+    return self.isPlaying && self.song && self.player.currentItem.status != AVPlayerItemStatusReadyToPlay && self.pretendedDuration <= 0;
 }
 
 - (void)changed {
-    if (self.onChange) self.onChange();
+    [self updateNowPlaying];
+    [[NSNotificationCenter defaultCenter] postNotificationName:PLPlayerDidChange object:self];
 }
 
-#pragma mark - The list
+#pragma mark - The queue
 
-- (void)playTracks:(NSArray<PLTrack *> *)tracks {
+- (void)playSongs:(NSArray<PLSong *> *)songs startingAt:(NSUInteger)index shuffled:(BOOL)shuffled {
+    if (!songs.count) return;
+    PLRepeat repeat = self.queue ? self.queue.repeat : PLRepeatOff;
+    self.queue = [[PLQueue alloc] initWithItems:songs startingAt:index shuffled:shuffled];
+    self.queue.repeat = repeat;
+    self.failures = 0;
+    self.isPlaying = YES;
+    [self beginSongAt:0];
+}
+
+- (void)next {
+    [self.queue skipToNext];
+    self.failures = 0;
+    [self beginSongAt:0];
+}
+
+- (void)previous {
+    if (!self.song || self.position <= 3) {
+        [self.queue skipToPrevious];
+        self.failures = 0;
+        [self beginSongAt:0];
+    } else {
+        [self seekTo:0];
+    }
+}
+
+- (void)skipToUpcomingAt:(NSUInteger)index {
+    [self.queue skipToUpcomingAt:index];
+    self.failures = 0;
+    self.isPlaying = YES;
+    [self beginSongAt:0];
+}
+
+- (void)removeUpcomingAt:(NSUInteger)index {
+    [self.queue removeUpcomingAt:index];
+    [self queueDidChange];
+}
+
+- (void)moveUpcomingFrom:(NSUInteger)from to:(NSUInteger)to {
+    [self.queue moveUpcomingFrom:from to:to];
+    [self queueDidChange];
+}
+
+- (void)playNext:(NSArray<PLSong *> *)songs {
+    if (!self.song) return [self playSongs:songs startingAt:0 shuffled:NO];
+    for (PLSong *song in songs.reverseObjectEnumerator) [self.queue playNext:song];
+    [self queueDidChange];
+}
+
+- (void)addToEnd:(NSArray<PLSong *> *)songs {
+    if (!self.song) return [self playSongs:songs startingAt:0 shuffled:NO];
+    for (PLSong *song in songs) [self.queue addToEnd:song];
+    [self queueDidChange];
+}
+
+- (void)toggleShuffle {
+    self.queue.shuffled = !self.queue.shuffled;
+    [self queueDidChange];
+}
+
+- (void)changeRepeat {
+    self.queue.repeat = (self.queue.repeat + 1) % 3;
+    [self changed];
+}
+
+/// Another song may come next now.
+- (void)queueDidChange {
+    self.preparedNext = NO;
+    [self changed];
+}
+
+- (BOOL)keepsPlaying {
+    return [[NSUserDefaults standardUserDefaults] boolForKey:KeepsPlayingKey];
+}
+
+- (void)setKeepsPlaying:(BOOL)keepsPlaying {
+    [[NSUserDefaults standardUserDefaults] setBool:keepsPlaying forKey:KeepsPlayingKey];
+}
+
+#pragma mark - Beginning a song
+
+- (void)beginSongAt:(double)position {
+    self.turn++;
+    self.isOpen = NO;
+    self.fallback = nil;
+    [self.player replaceCurrentItemWithPlayerItem:nil];
+    self.position = self.startPosition = position;
+    self.reloads = 0;
+    self.preparedNext = NO;
+    self.wasInBackground = NO;
+    self.isSeeking = NO;
+    self.cover = nil;
+    self.lastProgress = [NSDate date];
+    PLSong *song = self.song;
+    if (!song) {
+        self.isPlaying = NO;
+        [self endBackgroundTask];
+        return [self changed];
+    }
+    PLLoadCover(song, 300, ^(UIImage *image) {
+        if (song != self.song || !image) return;
+        self.cover = image;
+        [self updateNowPlaying];
+    });
+    if (self.isPlaying) [self openSong];
+    [self changed];
+}
+
+- (void)openSong {
+    PLSong *song = self.song;
+    NSUInteger turn = self.turn;
+    self.isOpen = YES;
+    self.lastProgress = [NSDate date];
+    [self activateSound];
+    // No sound plays while a song loads, so iOS would halt the app if the phone is locked.
+    [self beginBackgroundTask];
+    NSURL *file = [[PLStore shared] localURLOfSong:song];
+    if (file) {
+        self.player.volume = (float)YTVolumeForLoudness(song.loudness);
+        return [self openURL:file source:@"on this phone"];
+    }
+    if (!song.videoID) return [self failWithText:@"This song is no longer on this phone"];
+    PLLoadStream(song.videoID, ^(PLStream *stream, NSError *error) {
+        if (turn != self.turn) return;
+        if (!stream) return [self failWithText:PLDescribe(error)];
+        self.player.volume = (float)YTVolumeForLoudness(stream.loudness);
+        self.fallback = stream.sound ? stream.master : nil;
+        [self openURL:stream.sound ?: stream.master source:stream.sound ? @"sound only" : @"with picture"];
+    });
+}
+
+- (void)openURL:(NSURL *)url source:(NSString *)source {
+    self.source = source;
+    self.lastProgress = [NSDate date];
+    BOOL isStream = [url.scheme isEqualToString:@"https"];
+    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:isStream ? @{ AssetHeadersKey : @{ @"User-Agent" : YTPlayerUserAgent() } } : nil];
+    [self.player replaceCurrentItemWithPlayerItem:[AVPlayerItem playerItemWithAsset:asset]];
+    if (self.isPlaying) [self.player play];
+}
+
+- (void)itemIsReady {
+    [self endBackgroundTask];
+    double position = self.startPosition;
+    self.startPosition = 0;
+    if (position > 0) [self seekTo:position];
+    [self changed];
+}
+
+#pragma mark - Playing
+
+- (void)toggle {
+    [self setPlaying:!self.isPlaying];
+}
+
+- (void)pause {
+    [self setPlaying:NO];
+}
+
+- (void)setPlaying:(BOOL)playing {
+    self.pausedByInterruption = NO;
+    if (!self.song) return;
+    self.isPlaying = playing;
+    self.lastProgress = [NSDate date];
+    if (!playing) {
+        [self.player pause];
+    } else if (!self.isOpen) {
+        [self openSong];
+    } else {
+        [self activateSound];
+        [self.player play];
+    }
+    [self changed];
+}
+
+- (void)activateSound {
     NSError *error = nil;
     AVAudioSession *session = [AVAudioSession sharedInstance];
     if (![session setCategory:AVAudioSessionCategoryPlayback error:&error] || ![session setActive:YES error:&error]) {
         PLLog(@"No sound: %@", PLDescribe(error));
     }
-    self.tracks = tracks;
-    self.wantsToPlay = YES;
-    [self playAtIndex:0];
 }
 
-- (void)playNext {
-    [self playAtIndex:self.index + 1];
-}
-
-- (void)playAtIndex:(NSUInteger)index {
-    [self.player replaceCurrentItemWithPlayerItem:nil];
-    self.index = index;
-    self.position = 0;
-    self.fallback = nil;
-    self.wasInBackground = NO;
+- (void)seekTo:(double)position {
+    if (!self.song) return;
+    position = MAX(0, self.duration > 0 ? MIN(position, self.duration - 1) : position);
+    self.position = position;
     self.lastProgress = [NSDate date];
-    PLTrack *track = self.track;
-    if (!track) {
-        PLLog(@"End of the list");
-        self.wantsToPlay = NO;
-        [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = nil;
-        [self endBackgroundTask];
+    if (self.player.currentItem.status != AVPlayerItemStatusReadyToPlay) {
+        self.startPosition = position;
         return [self changed];
     }
-    // No sound plays while a song loads, so iOS would halt the app if the phone is locked.
-    [self beginBackgroundTask];
-    track.result = @"Loading…";
-    [self updateNowPlaying];
+    self.isSeeking = YES;
+    NSUInteger turn = self.turn;
+    [self.player seekToTime:CMTimeMakeWithSeconds(position, 600)
+              toleranceBefore:CMTimeMake(1, 2)
+               toleranceAfter:CMTimeMake(1, 2)
+            completionHandler:^(BOOL finished) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (turn != self.turn || !finished) return;
+                    self.isSeeking = NO;
+                    [self changed];
+                });
+            }];
     [self changed];
-    if (track.fileURL) return [self open:track.fileURL name:@"file on the phone"];
-
-    PLLoadStream(track.videoID, ^(NSURL *sound, NSURL *master, NSError *error) {
-        if (track != self.track) return;
-        if (!master) return [self finishWithResult:[@"Refused: " stringByAppendingString:PLDescribe(error)]];
-        self.fallback = sound ? master : nil;
-        [self open:sound ?: master name:sound ? @"sound only" : @"with picture"];
-    });
-}
-
-- (void)open:(NSURL *)url name:(NSString *)name {
-    self.streamName = name;
-    self.lastProgress = [NSDate date];
-    NSDictionary *options = self.track.fileURL ? nil : @{ AssetHeadersKey : @{ @"User-Agent" : YTPlayerUserAgent() } };
-    AVURLAsset *asset = [AVURLAsset URLAssetWithURL:url options:options];
-    [self.player replaceCurrentItemWithPlayerItem:[AVPlayerItem playerItemWithAsset:asset]];
-    if (self.wantsToPlay) [self.player play];
-}
-
-/// Notes how the song went, and goes on to the next one.
-- (void)finishWithResult:(NSString *)result {
-    PLTrack *track = self.track;
-    track.result = result;
-    PLLog(@"%@ \"%@\" by %@: %@", track.videoID ? [@"YouTube " stringByAppendingString:track.videoID] : @"Phone", track.title,
-          track.artist ?: @"?", result);
-    [self playNext];
-}
-
-- (void)togglePlaying {
-    [self setPlaying:!self.wantsToPlay];
-}
-
-- (void)setPlaying:(BOOL)playing {
-    if (!self.track) return;
-    self.wantsToPlay = playing;
-    self.lastProgress = [NSDate date];
-    if (playing) {
-        [[AVAudioSession sharedInstance] setActive:YES error:NULL];
-        [self.player play];
-    } else {
-        [self.player pause];
-    }
-    [self updateNowPlaying];
-    [self changed];
-}
-
-#pragma mark - What happens while playing
-
-- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
-    // AVFoundation may report changes on a background thread.
-    AVPlayerItem *item = self.player.currentItem;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (!item || item != self.player.currentItem) return;
-        if (item.status == AVPlayerItemStatusReadyToPlay) {
-            [self endBackgroundTask];
-            [self updateNowPlaying];
-            [self changed];
-        } else if (item.status == AVPlayerItemStatusFailed) {
-            [self failWithError:item.error];
-        }
-    });
-}
-
-- (void)failWithError:(NSError *)error {
-    NSURL *fallback = self.fallback;
-    if (fallback && self.position == 0) {
-        PLLog(@"Sound only did not open: %@. Trying the playlist with picture", PLDescribe(error));
-        self.fallback = nil;
-        return [self open:fallback name:@"with picture"];
-    }
-    [self finishWithResult:[NSString stringWithFormat:@"Stopped at %@: %@", Time(self.position), PLDescribe(error)]];
 }
 
 - (void)timeIs:(double)position {
-    if (!self.track || !isfinite(position) || position <= self.position) return;
+    // Before the jump to the start position, the song is still at 0.
+    if (!self.song || !isfinite(position) || self.isSeeking || self.startPosition > 0 || !self.player.currentItem) return;
+    if (position > self.position) self.lastProgress = [NSDate date];
     self.position = position;
-    self.lastProgress = [NSDate date];
     if ([UIApplication sharedApplication].applicationState == UIApplicationStateBackground) self.wasInBackground = YES;
-    self.track.result = [NSString stringWithFormat:@"Playing, %@ of %@", Time(position), Time(self.duration)];
-    [self changed];
+    if (position > 10 && !self.preparedNext) [self prepareNext];
+    [[NSNotificationCenter defaultCenter] postNotificationName:PLPlayerDidMove object:self];
 }
 
-- (void)checkForStandstill {
-    if (!self.wantsToPlay || !self.track || -self.lastProgress.timeIntervalSinceNow < Patience) return;
-    [self finishWithResult:[NSString stringWithFormat:@"Stood still at %@ for %.0f seconds", Time(self.position), Patience]];
+/// Asks for the next song's address while this one plays, and for more songs if this is the last one.
+- (void)prepareNext {
+    self.preparedNext = YES;
+    PLSong *song = self.song, *next = self.queue.upcomingItems.firstObject;
+    if (next) {
+        // A refusal will show when it is that song's turn.
+        if (next.videoID && ![[PLStore shared] isOnPhone:next]) PLLoadStream(next.videoID, ^(PLStream *stream, NSError *error) {});
+        return;
+    }
+    if (!self.keepsPlaying || self.queue.repeat != PLRepeatOff || !song.videoID || self.sleepsAfterSong) return;
+    NSUInteger turn = self.turn;
+    PLSend(YTRadioRequest(song.videoID), ^(NSData *data, NSError *error) {
+        YTMusicPage *page = data ? YTMusicPageFromReply(data, &error) : nil;
+        if (turn != self.turn || self.queue.upcomingItems.count) return;
+        NSMutableArray *songs = [NSMutableArray array];
+        for (PLSong *similar in page.songs) {
+            if (![similar isEqual:song] && songs.count < 25) [songs addObject:similar];
+        }
+        PLLog(@"%lu similar songs%@", (unsigned long)songs.count, error ? [@": " stringByAppendingString:PLDescribe(error)] : @"");
+        if (songs.count) [self addToEnd:songs];
+    });
+}
+
+/// Every five seconds.
+- (void)checkClock {
+    if (self.sleepDate && self.sleepDate.timeIntervalSinceNow <= 0) {
+        self.sleepDate = nil;
+        if (self.isPlaying) [self pause];
+    }
+    if (!self.isPlaying || !self.isOpen || -self.lastProgress.timeIntervalSinceNow < Patience) return;
+    [self recoverWithText:[NSString stringWithFormat:@"stood still for %.0f seconds", Patience]];
+}
+
+#pragma mark - Ends and failures
+
+- (void)noteResult:(NSString *)result {
+    PLSong *song = self.song;
+    AVPlayerItemAccessLogEvent *log = self.player.currentItem.accessLog.events.lastObject;
+    NSString *stream = log ? [NSString stringWithFormat:@", %.0f kbps, %ld stalls", log.indicatedBitrate / 1000, (long)log.numberOfStalls] : @"";
+    PLLog(@"%@ \"%@\": %@ at %@ of %@ (%@%@%@)", song.songID, song.title, result, PLTimeText(self.position), PLTimeText(self.duration),
+          self.source ?: @"not opened", stream, self.wasInBackground ? @", in the background" : @"");
 }
 
 - (void)itemDidEnd:(NSNotification *)notification {
-    AVPlayerItem *item = notification.object;
-    if (item != self.player.currentItem) return;
-    AVPlayerItemAccessLogEvent *log = item.accessLog.events.lastObject;
-    NSString *stream = log ? [NSString stringWithFormat:@", %.0f kbps, %ld stalls", log.indicatedBitrate / 1000, (long)log.numberOfStalls] : @"";
-    [self finishWithResult:[NSString stringWithFormat:@"Played to the end, %@ of %@ (%@%@%@)", Time(self.position), Time(self.duration),
-                                                      self.streamName, stream, self.wasInBackground ? @", in the background" : @""]];
+    if (notification.object != self.player.currentItem) return;
+    [self noteResult:@"played to the end"];
+    self.failures = 0;
+    PLStore *store = [PLStore shared];
+    [store.library setSong:self.song inList:PLListRecent to:YES];
+    [[NSNotificationCenter defaultCenter] postNotificationName:PLStoreDidChange object:store];
+    if (self.sleepsAfterSong) {
+        self.sleepsAfterSong = NO;
+        self.isPlaying = NO;
+    }
+    [self.queue advance];
+    [self beginSongAt:0];
 }
 
 - (void)itemDidStop:(NSNotification *)notification {
     if (notification.object != self.player.currentItem) return;
-    [self failWithError:notification.userInfo[AVPlayerItemFailedToPlayToEndTimeErrorKey]];
+    [self recoverWithText:PLDescribe(notification.userInfo[AVPlayerItemFailedToPlayToEndTimeErrorKey])];
 }
 
 - (void)itemDidLogError:(NSNotification *)notification {
@@ -219,25 +399,79 @@ static NSString *Time(double seconds) {
     PLLog(@"Stream error %ld (%@)", (long)event.errorStatusCode, event.errorDomain);
 }
 
+/// Addresses expire, and YouTube may refuse them earlier. A song that was playing gets a new one and goes on in place.
+- (void)recoverWithText:(NSString *)text {
+    if (self.fallback && self.position <= self.startPosition) {
+        NSURL *fallback = self.fallback;
+        self.fallback = nil;
+        PLLog(@"Sound only did not open: %@. Trying the playlist with picture", text);
+        return [self openURL:fallback source:@"with picture"];
+    }
+    BOOL wasPlaying = self.position > 1 && !self.startPosition;
+    PLSong *song = self.song;
+    if (!wasPlaying || self.reloads >= MaxReloads || !song.videoID || [[PLStore shared] isOnPhone:song]) return [self failWithText:text];
+    [self noteResult:[NSString stringWithFormat:@"%@, getting a new address", text]];
+    double position = self.position;
+    NSUInteger reloads = self.reloads + 1;
+    PLForgetStream(song.videoID);
+    [self beginSongAt:position];
+    self.reloads = reloads;
+}
+
+- (void)failWithText:(NSString *)text {
+    [self noteResult:text];
+    self.problem = [NSString stringWithFormat:@"%@ was skipped: %@", self.song.title, text];
+    PLForgetStream(self.song.videoID);
+    if (++self.failures >= MaxFailures) {
+        self.problem = [NSString stringWithFormat:@"Stopped after %lu songs that did not play: %@", (unsigned long)MaxFailures, text];
+        self.isPlaying = NO;
+        self.failures = 0;
+    }
+    [[NSNotificationCenter defaultCenter] postNotificationName:PLPlayerDidSkip object:self];
+    if (self.isPlaying) {
+        [self.queue skipToNext];
+        [self beginSongAt:0];
+    } else {
+        [self beginSongAt:0]; // Stays at this song, so that "play" tries it again.
+    }
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
+    // AVFoundation may report changes on a background thread.
+    AVPlayerItem *item = self.player.currentItem;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!item || item != self.player.currentItem) return;
+        if (item.status == AVPlayerItemStatusReadyToPlay) [self itemIsReady];
+        if (item.status == AVPlayerItemStatusFailed) [self recoverWithText:PLDescribe(item.error)];
+    });
+}
+
 - (void)audioWasInterrupted:(NSNotification *)notification {
     BOOL ended = [notification.userInfo[AVAudioSessionInterruptionTypeKey] unsignedIntegerValue] == AVAudioSessionInterruptionTypeEnded;
     NSUInteger options = [notification.userInfo[AVAudioSessionInterruptionOptionKey] unsignedIntegerValue];
-    dispatch_async(dispatch_get_main_queue(), ^{
-        PLLog(ended ? @"Interruption over" : @"Interrupted, by a call for example");
-        if (!ended) return [self setPlaying:NO];
-        if (options & AVAudioSessionInterruptionOptionShouldResume) [self setPlaying:YES];
-    });
+    if (!ended && self.isPlaying) {
+        [self setPlaying:NO];
+        self.pausedByInterruption = YES;
+    } else if (ended && self.pausedByInterruption && (options & AVAudioSessionInterruptionOptionShouldResume)) {
+        [self setPlaying:YES];
+    }
 }
 
 - (void)audioRouteDidChange:(NSNotification *)notification {
     NSUInteger reason = [notification.userInfo[AVAudioSessionRouteChangeReasonKey] unsignedIntegerValue];
-    if (reason != AVAudioSessionRouteChangeReasonOldDeviceUnavailable) return;
     // Headphones pulled out: be silent instead of going on through the speaker.
-    dispatch_async(dispatch_get_main_queue(), ^{ [self setPlaying:NO]; });
+    if (reason == AVAudioSessionRouteChangeReasonOldDeviceUnavailable && self.isPlaying) [self setPlaying:NO];
+}
+
+/// Rare: iOS restarted its sound system, and everything opened before is useless.
+- (void)soundSystemWasReset {
+    PLLog(@"The sound system was reset");
+    self.isPlaying = NO;
+    if (self.song) [self beginSongAt:self.position];
 }
 
 - (void)beginBackgroundTask {
-    [self endBackgroundTask];
+    if (self.backgroundTask != UIBackgroundTaskInvalid) return;
     self.backgroundTask = [[UIApplication sharedApplication] beginBackgroundTaskWithExpirationHandler:^{ [self endBackgroundTask]; }];
 }
 
@@ -251,27 +485,80 @@ static NSString *Time(double seconds) {
 
 - (void)addRemoteCommands {
     __weak typeof(self) weakSelf = self;
-    void (^add)(MPRemoteCommand *, void (^)(void)) = ^(MPRemoteCommand *command, void (^action)(void)) {
+    void (^add)(MPRemoteCommand *, void (^)(MPRemoteCommandEvent *)) = ^(MPRemoteCommand *command, void (^action)(MPRemoteCommandEvent *)) {
         [command addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *event) {
-            dispatch_async(dispatch_get_main_queue(), action);
+            dispatch_async(dispatch_get_main_queue(), ^{ action(event); });
             return MPRemoteCommandHandlerStatusSuccess;
         }];
     };
     MPRemoteCommandCenter *center = [MPRemoteCommandCenter sharedCommandCenter];
-    add(center.playCommand, ^{ [weakSelf setPlaying:YES]; });
-    add(center.pauseCommand, ^{ [weakSelf setPlaying:NO]; });
-    add(center.togglePlayPauseCommand, ^{ [weakSelf togglePlaying]; });
-    add(center.nextTrackCommand, ^{ [weakSelf playNext]; });
+    add(center.playCommand, ^(MPRemoteCommandEvent *event) { [weakSelf setPlaying:YES]; });
+    add(center.pauseCommand, ^(MPRemoteCommandEvent *event) { [weakSelf setPlaying:NO]; });
+    add(center.togglePlayPauseCommand, ^(MPRemoteCommandEvent *event) { [weakSelf toggle]; });
+    add(center.nextTrackCommand, ^(MPRemoteCommandEvent *event) { [weakSelf next]; });
+    add(center.previousTrackCommand, ^(MPRemoteCommandEvent *event) { [weakSelf previous]; });
+    add(center.changePlaybackPositionCommand, ^(MPRemoteCommandEvent *event) {
+        [weakSelf seekTo:[(MPChangePlaybackPositionCommandEvent *)event positionTime]];
+    });
 }
 
 - (void)updateNowPlaying {
+    PLSong *song = self.song;
+    if (!song) {
+        [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = nil;
+        return;
+    }
     NSMutableDictionary *info = [NSMutableDictionary dictionary];
-    [info setValue:self.track.title forKey:MPMediaItemPropertyTitle];
-    [info setValue:self.track.artist forKey:MPMediaItemPropertyArtist];
+    [info setValue:song.title forKey:MPMediaItemPropertyTitle];
+    [info setValue:song.artist forKey:MPMediaItemPropertyArtist];
+    [info setValue:song.album forKey:MPMediaItemPropertyAlbumTitle];
     info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(self.position);
-    info[MPNowPlayingInfoPropertyPlaybackRate] = @(self.wantsToPlay ? 1 : 0);
+    info[MPNowPlayingInfoPropertyPlaybackRate] = @(self.isPlaying && !self.isLoading ? 1 : 0);
     if (self.duration > 0) info[MPMediaItemPropertyPlaybackDuration] = @(self.duration);
+    UIImage *cover = self.cover;
+    if (cover) {
+        info[MPMediaItemPropertyArtwork] = [[MPMediaItemArtwork alloc] initWithBoundsSize:cover.size
+                                                                           requestHandler:^UIImage *(CGSize size) { return cover; }];
+    }
     [MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo = info;
 }
+
+#pragma mark - Keeping the queue
+
+static NSURL *QueueFile(void) {
+    return [[[PLStore shared] folderNamed:@"Library"] URLByAppendingPathComponent:@"queue.json"];
+}
+
+- (void)keepQueue {
+    PLSong *song = self.song;
+    NSArray *songs = song ? [@[ song ] arrayByAddingObjectsFromArray:self.queue.upcomingItems] : @[];
+    if (songs.count > 500) songs = [songs subarrayWithRange:NSMakeRange(0, 500)];
+    NSDictionary *kept = @{ @"songs" : [songs valueForKey:@"dictionary"], @"position" : @(self.position) };
+    [[NSJSONSerialization dataWithJSONObject:kept options:0 error:NULL] writeToURL:QueueFile() atomically:YES];
+}
+
+- (void)restoreQueue {
+    NSData *data = [NSData dataWithContentsOfURL:QueueFile()];
+    NSDictionary *kept = data ? YTJSONObject(data, NULL) : nil;
+    NSMutableArray *songs = [NSMutableArray array];
+    for (id item in YTValueAt(kept, @"songs", [NSArray class])) {
+        PLSong *song = [PLSong songWithDictionary:item];
+        if (song) [songs addObject:song];
+    }
+    if (!songs.count || self.song) return;
+    self.queue = [[PLQueue alloc] initWithItems:songs startingAt:0 shuffled:NO];
+    [self beginSongAt:[YTValueAt(kept, @"position", [NSNumber class]) doubleValue]];
+}
+
+#if PL_DEMO
+- (void)pretendToPlay:(NSArray<PLSong *> *)songs at:(double)position {
+    self.queue = [[PLQueue alloc] initWithItems:songs startingAt:1 shuffled:NO];
+    self.pretendedDuration = self.song.duration;
+    self.position = position;
+    self.isPlaying = YES;
+    self.isOpen = NO;
+    [self changed];
+}
+#endif
 
 @end

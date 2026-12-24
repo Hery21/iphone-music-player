@@ -1,0 +1,70 @@
+#import <UIKit/UIKit.h>
+
+#import "PLDrawing.h"
+#import "PLPage.h"
+
+typedef NS_ENUM(NSInteger, PLScreen) { PLScreenPage, PLScreenNowPlaying, PLScreenLyrics };
+
+/// What a look shows and can ask for. The root view controller keeps all of it, so that a new look can go on in the
+/// same place.
+@protocol PLHost <NSObject>
+@property (nonatomic, readonly) PLPage *page;
+@property (nonatomic, readonly) NSInteger tab;
+@property (nonatomic, readonly) BOOL canGoBack;
+@property (nonatomic) PLScreen screen;
+/// PLLyricLine objects of the present song. Empty, with a note, while loading or if there are none.
+@property (nonatomic, readonly) NSArray *lyrics;
+@property (nonatomic, readonly) NSString *lyricsNote;
+- (void)selectTab:(NSInteger)tab;
+- (void)goBack;
+- (void)openQueue;
+- (void)toggleFavourite;
+- (BOOL)isFavourite;
+- (void)say:(NSString *)text;
+@end
+
+/// The names and icons of the tabs.
+extern NSString *const PLTabNames[4];
+extern NSString *const PLTabIcons[4];
+
+/// One of the app's two faces. It draws what the host has and passes on what the user does, and decides nothing about
+/// music. The methods below are for subclasses to override, and call super.
+@interface PLLook : UIViewController <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
+
+- (instancetype)initWithHost:(id<PLHost>)host palette:(PLPalette *)palette;
+@property (nonatomic, weak, readonly) id<PLHost> host;
+@property (nonatomic, strong, readonly) PLPalette *palette;
+/// The rows of the page.
+@property (nonatomic, strong, readonly) UITableView *table;
+@property (nonatomic, strong, readonly) UITextField *searchField;
+
+/// Another page is there. `direction` is 1 for a page further in, -1 for back, 0 for another tab.
+- (void)showPageFrom:(NSInteger)direction;
+/// The page's rows changed.
+- (void)pageDidChange;
+/// Page, now playing or lyrics.
+- (void)showScreenAnimated:(BOOL)animated;
+/// Another song, queue, or playing and pausing.
+- (void)playerDidChange;
+/// The song went on.
+- (void)playerDidMove;
+- (void)lyricsDidChange;
+
+- (UITableViewCell *)cellForRow:(PLRow *)row at:(NSInteger)index;
+- (CGFloat)heightOfRow:(PLRow *)row;
+- (void)didPickSong;
+- (NSInteger)indexOfPath:(NSIndexPath *)path;
+- (NSIndexPath *)pathOfIndex:(NSInteger)index;
+- (void)pickRowAt:(NSInteger)index;
+- (void)holdRowAt:(NSInteger)index;
+/// Keeps the place in the list in the page.
+- (void)keepPlace;
+/// Whether a row is the song in the player.
+- (BOOL)isCurrent:(PLRow *)row;
+
+@end
+
+/// Keys for the filters of a page, in one line that can be moved sideways.
+@interface PLFilterBar : UIScrollView
+- (void)showPage:(PLPage *)page palette:(PLPalette *)palette font:(UIFont *)font height:(CGFloat)height corner:(CGFloat)corner;
+@end

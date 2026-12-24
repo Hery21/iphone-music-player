@@ -35,21 +35,25 @@ static void ReadsPlainLyrics(void) {
 }
 
 static void AsksLRCLib(void) {
-    NSString *url = [[PLLyricsRequest(@"Rock & Roll", @"Zoë", @"A+B", 201.6) URL] absoluteString];
-    YTAssertEqual(url, @"https://lrclib.net/api/get?track_name=Rock%20%26%20Roll&artist_name=Zo%C3%AB&album_name=A%2BB&duration=202");
-    url = [[PLLyricsRequest(@"a", nil, nil, 0) URL] absoluteString];
-    YTAssertEqual(url, @"https://lrclib.net/api/get?track_name=a&artist_name=");
+    NSString *url = [[PLLyricsRequest(@"Rock & Roll (feat. Bob) [Live]", @"Zo\u00eb & Ann") URL] absoluteString];
+    YTAssertEqual(url, @"https://lrclib.net/api/search?track_name=Rock%20%26%20Roll&artist_name=Zo%C3%AB");
+    YTAssertEqual([[PLLyricsRequest(@"(Intro)", nil) URL] absoluteString], @"https://lrclib.net/api/search?track_name=%28Intro%29");
 }
 
-static NSString *Reply(NSString *json) {
-    return PLLyricsTextFromReply([json dataUsingEncoding:NSUTF8StringEncoding]);
+static NSString *Reply(NSString *json, double duration) {
+    return PLLyricsTextFromReply([json dataUsingEncoding:NSUTF8StringEncoding], duration);
 }
 
-static void PrefersLyricsWithTimes(void) {
-    YTAssertEqual(Reply(@"{\"plainLyrics\":\"a\",\"syncedLyrics\":\"[00:01.00]a\"}"), @"[00:01.00]a");
-    YTAssertEqual(Reply(@"{\"plainLyrics\":\"a\",\"syncedLyrics\":null}"), @"a");
-    YTAssertEqual(Reply(@"{\"instrumental\":true,\"plainLyrics\":null}"), nil);
-    YTAssertEqual(Reply(@"oops"), nil);
+static void ChoosesTheBestLyrics(void) {
+    NSString *results = @"[{\"duration\":200,\"syncedLyrics\":\"live\"},{\"duration\":180.4,\"syncedLyrics\":null,\"plainLyrics\":\"plain\"},"
+                        @"{\"duration\":182,\"syncedLyrics\":\"near\"},{\"duration\":181,\"syncedLyrics\":\"nearest\"},5]";
+    YTAssertEqual(Reply(results, 180), @"nearest");
+    YTAssertEqual(Reply(results, 177), @"plain");
+    YTAssertEqual(Reply(results, 100), nil);
+    YTAssertEqual(Reply(results, 0), @"live");
+    YTAssertEqual(Reply(@"[]", 0), nil);
+    YTAssertEqual(Reply(@"{\"code\":404}", 0), nil);
+    YTAssertEqual(Reply(@"oops", 0), nil);
 }
 
 void YTRunLyricsTests(void) {
@@ -58,5 +62,5 @@ void YTRunLyricsTests(void) {
     HeedsTheOffset();
     ReadsPlainLyrics();
     AsksLRCLib();
-    PrefersLyricsWithTimes();
+    ChoosesTheBestLyrics();
 }

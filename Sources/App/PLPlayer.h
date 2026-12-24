@@ -1,28 +1,63 @@
 #import <Foundation/Foundation.h>
 
-/// A song, wherever it comes from, and how playing it went.
-@interface PLTrack : NSObject
-@property (nonatomic, copy) NSString *title;
-@property (nonatomic, copy) NSString *artist;
-/// A song on the phone. Otherwise nil.
-@property (nonatomic, strong) NSURL *fileURL;
-/// A song on YouTube Music. Otherwise nil.
-@property (nonatomic, copy) NSString *videoID;
-/// Nil until the song is played.
-@property (nonatomic, copy) NSString *result;
-@end
+#import "PLQueue.h"
 
-/// Plays a list of songs one after the other, also while the phone is locked.
+@class PLSong;
+
+/// Sent on the main queue when the song, the queue, or playing and pausing changed.
+extern NSNotificationName const PLPlayerDidChange;
+/// Sent about twice a second while playing.
+extern NSNotificationName const PLPlayerDidMove;
+/// Sent when a song was skipped because it cannot be played. `problem` says why.
+extern NSNotificationName const PLPlayerDidSkip;
+
+/// Plays songs one after the other, also while the phone is locked, wherever they come from.
 @interface PLPlayer : NSObject
-/// Called on the main queue when anything below changes, and twice a second while playing.
-@property (nonatomic, copy) void (^onChange)(void);
-@property (nonatomic, readonly) PLTrack *track;
-@property (nonatomic, readonly) BOOL wantsToPlay;
+
++ (PLPlayer *)shared;
+
+@property (nonatomic, readonly) PLQueue *queue;
+/// Nil if nothing was played yet, or the queue has ended.
+@property (nonatomic, readonly) PLSong *song;
+/// Whether the user wants to hear something. It may still be loading.
+@property (nonatomic, readonly) BOOL isPlaying;
+@property (nonatomic, readonly) BOOL isLoading;
 @property (nonatomic, readonly) double position;
 /// 0 if not known.
 @property (nonatomic, readonly) double duration;
+@property (nonatomic, readonly) NSString *problem;
 
-- (void)playTracks:(NSArray<PLTrack *> *)tracks;
-- (void)togglePlaying;
-- (void)playNext;
+- (void)playSongs:(NSArray<PLSong *> *)songs startingAt:(NSUInteger)index shuffled:(BOOL)shuffled;
+- (void)toggle;
+- (void)pause;
+- (void)next;
+/// Goes back to the beginning of the song first, if it has played for a while.
+- (void)previous;
+- (void)seekTo:(double)position;
+
+- (void)toggleShuffle;
+/// Off, all, one.
+- (void)changeRepeat;
+/// These start playing if nothing is there yet.
+- (void)playNext:(NSArray<PLSong *> *)songs;
+- (void)addToEnd:(NSArray<PLSong *> *)songs;
+- (void)skipToUpcomingAt:(NSUInteger)index;
+- (void)removeUpcomingAt:(NSUInteger)index;
+- (void)moveUpcomingFrom:(NSUInteger)from to:(NSUInteger)to;
+
+/// Goes on with similar songs from YouTube Music when the queue ends with a song from there.
+@property (nonatomic) BOOL keepsPlaying;
+
+/// When playing stops by itself. Nil if it does not.
+@property (nonatomic, strong) NSDate *sleepDate;
+@property (nonatomic) BOOL sleepsAfterSong;
+
+/// Remembers the queue for the next time the app is opened, and brings it back, paused.
+- (void)keepQueue;
+- (void)restoreQueue;
+
+#if PL_DEMO
+- (void)pretendToPlay:(NSArray<PLSong *> *)songs at:(double)position;
+#endif
+
 @end

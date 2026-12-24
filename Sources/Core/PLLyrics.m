@@ -2,6 +2,8 @@
 
 #import "YTJSON.h"
 
+#include <math.h>
+
 @implementation PLLyricLine
 @synthesize text = _text;
 @synthesize time = _time;
@@ -81,21 +83,41 @@ static NSString *Escaped(NSString *value) {
     return [value stringByAddingPercentEncodingWithAllowedCharacters:allowed];
 }
 
-NSURLRequest *PLLyricsRequest(NSString *title, NSString *artist, NSString *album, double duration) {
-    NSMutableString *url = [NSMutableString stringWithFormat:@"https://lrclib.net/api/get?track_name=%@&artist_name=%@", Escaped(title),
-                                                             Escaped(artist ?: @"")];
-    if ([album length]) [url appendFormat:@"&album_name=%@", Escaped(album)];
-    if (duration > 0) [url appendFormat:@"&duration=%.0f", duration];
+/// Without additions such as "(feat. Ann)" or "[Remastered 2009]", which LRCLib may not have in its title.
+static NSString *Plain(NSString *title) {
+    NSRange addition = [title rangeOfString:@"\\s*[(\\[]" options:NSRegularExpressionSearch];
+    NSString *plain = addition.location == NSNotFound ? title : [title substringToIndex:addition.location];
+    return [plain length] ? plain : title;
+}
+
+/// The first of several artists.
+static NSString *FirstArtist(NSString *artist) {
+    return [[[[artist componentsSeparatedByString:@" & "] objectAtIndex:0] componentsSeparatedByString:@", "] objectAtIndex:0];
+}
+
+NSURLRequest *PLLyricsRequest(NSString *title, NSString *artist) {
+    NSMutableString *url = [NSMutableString stringWithFormat:@"https://lrclib.net/api/search?track_name=%@", Escaped(Plain(title))];
+    if ([artist length]) [url appendFormat:@"&artist_name=%@", Escaped(FirstArtist(artist))];
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
     [request setTimeoutInterval:20];
     return request;
 }
 
-NSString *PLLyricsTextFromReply(NSData *reply) {
-    NSDictionary *json = YTJSONObject(reply, NULL);
+NSString *PLLyricsTextFromReply(NSData *reply, double duration) {
+    id results = [reply length] ? [NSJSONSerialization JSONObjectWithData:reply options:0 error:NULL] : nil;
+    if (![results isKindOfClass:[NSArray class]]) return nil;
     for (NSString *key in @[ @"syncedLyrics", @"plainLyrics" ]) {
-        NSString *text = YTValueAt(json, key, [NSString class]);
-        if ([text length]) return text;
+        NSString *best = nil;
+        double bestDifference = 4; // More seconds than this are another version.
+        for (id result in results) {
+            NSString *text = YTValueAt(result, key, [NSString class]);
+            NSNumber *length = YTValueAt(result, @"duration", [NSNumber class]);
+            double difference = duration > 0 && length ? fabs([length doubleValue] - duration) : 0;
+            if ([text length] == 0 || difference >= bestDifference) continue;
+            best = text;
+            bestDifference = difference;
+        }
+        if (best) return best;
     }
     return nil;
 }

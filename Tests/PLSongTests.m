@@ -22,6 +22,7 @@ static void KnowsWhereItIs(void) {
 static void SurvivesTheLibraryFile(void) {
     PLSong *song = Song(@"T", @"A", @"B");
     song.duration = 12.5;
+    song.loudness = -2;
     song.imageURL = @"https://i.test/1";
     PLSong *read = [PLSong songWithDictionary:[song dictionary]];
     YTAssertEqual(read, song);

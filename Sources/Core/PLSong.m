@@ -8,6 +8,7 @@
 @synthesize artist = _artist;
 @synthesize album = _album;
 @synthesize duration = _duration;
+@synthesize loudness = _loudness;
 @synthesize imageURL = _imageURL;
 @synthesize artistID = _artistID;
 @synthesize albumID = _albumID;
@@ -35,6 +36,7 @@ static NSArray *TextKeys(void) {
         if (value) [dictionary setObject:value forKey:key];
     }
     if (self.duration > 0) [dictionary setObject:[NSNumber numberWithDouble:self.duration] forKey:@"duration"];
+    if (self.loudness != 0) [dictionary setObject:[NSNumber numberWithDouble:self.loudness] forKey:@"loudness"];
     return dictionary;
 }
 
@@ -42,6 +44,7 @@ static NSArray *TextKeys(void) {
     PLSong *song = [[PLSong alloc] init];
     for (NSString *key in TextKeys()) [song setValue:YTValueAt(dictionary, key, [NSString class]) forKey:key];
     song.duration = [YTValueAt(dictionary, @"duration", [NSNumber class]) doubleValue];
+    song.loudness = [YTValueAt(dictionary, @"loudness", [NSNumber class]) doubleValue];
     return song.songID && song.title ? song : nil;
 }
 

@@ -19,7 +19,8 @@ NSArray *PLLyricsFromText(NSString *text);
 /// The place of the line that is sung at `time`. NSNotFound before the first one, or if the lines have no times.
 NSUInteger PLLyricLineAt(NSArray *lines, double time);
 
-/// Asks LRCLib, a free collection of lyrics, for a song. `album` may be nil, `duration` 0.
-NSURLRequest *PLLyricsRequest(NSString *title, NSString *artist, NSString *album, double duration);
-/// The text for PLLyricsFromText, with times if there are any. Nil if the reply has none.
-NSString *PLLyricsTextFromReply(NSData *reply);
+/// Searches LRCLib, a free collection of lyrics, for a song. `artist` may be nil.
+NSURLRequest *PLLyricsRequest(NSString *title, NSString *artist);
+/// The text for PLLyricsFromText, from the search result that fits a song of `duration` seconds best: with times if
+/// possible, and not another version of another length. `duration` may be 0. Nil if nothing fits.
+NSString *PLLyricsTextFromReply(NSData *reply, double duration);

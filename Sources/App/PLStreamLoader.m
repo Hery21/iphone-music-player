@@ -4,6 +4,16 @@
 #import "YTInnerTube.h"
 #import "YTPlayerInfo.h"
 
+/// How long a stream is kept, in seconds. YouTube's last about six hours, and a song must also play to its end.
+static const NSTimeInterval StreamLife = 4 * 3600;
+
+@interface PLStream ()
+@property (nonatomic, strong) NSDate *loaded;
+@end
+
+@implementation PLStream
+@end
+
 void PLSend(NSURLRequest *request, void (^completion)(NSData *data, NSError *error)) {
     void (^handler)(NSData *, NSURLResponse *, NSError *) = ^(NSData *data, NSURLResponse *response, NSError *error) {
         NSInteger status = [(NSHTTPURLResponse *)response statusCode];
@@ -18,6 +28,12 @@ void PLSend(NSURLRequest *request, void (^completion)(NSData *data, NSError *err
     [[[NSURLSession sharedSession] dataTaskWithRequest:request completionHandler:handler] resume];
 }
 
+void PLSendForStream(NSURL *url, void (^completion)(NSData *data, NSError *error)) {
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    [request setValue:YTPlayerUserAgent() forHTTPHeaderField:@"User-Agent"];
+    PLSend(request, completion);
+}
+
 /// One visitor ID serves until the app is closed.
 static void LoadVisitor(void (^completion)(NSString *visitorData, NSError *error)) {
     static NSString *kept;
@@ -28,20 +44,48 @@ static void LoadVisitor(void (^completion)(NSString *visitorData, NSError *error
     });
 }
 
-void PLLoadStream(NSString *videoID, void (^completion)(NSURL *sound, NSURL *master, NSError *error)) {
+static NSMutableDictionary<NSString *, PLStream *> *Streams(void) {
+    static NSMutableDictionary *streams;
+    if (!streams) streams = [NSMutableDictionary dictionary];
+    return streams;
+}
+
+/// YouTube's refusals, for a minute: the same question right after a "no" would only be a second try.
+static NSMutableDictionary<NSString *, NSDictionary *> *Refusals(void) {
+    static NSMutableDictionary *refusals;
+    if (!refusals) refusals = [NSMutableDictionary dictionary];
+    return refusals;
+}
+
+void PLForgetStream(NSString *videoID) {
+    if (videoID) [Streams() removeObjectForKey:videoID];
+}
+
+void PLLoadStream(NSString *videoID, void (^completion)(PLStream *stream, NSError *error)) {
+    PLStream *known = Streams()[videoID];
+    if (known && -known.loaded.timeIntervalSinceNow < StreamLife) return completion(known, nil);
+    NSDictionary *refusal = Refusals()[videoID];
+    if (refusal && -[refusal[@"date"] timeIntervalSinceNow] < 60) return completion(nil, refusal[@"error"]);
+
     LoadVisitor(^(NSString *visitorData, NSError *error) {
-        if (!visitorData) return completion(nil, nil, error);
+        if (!visitorData) return completion(nil, error);
         PLSend(YTPlayerRequest(videoID, visitorData), ^(NSData *reply, NSError *error) {
             YTPlayerInfo *info = reply ? YTPlayerInfoFromReply(reply, &error) : nil;
-            if (!info) return completion(nil, nil, error);
-            NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:info.playlistURL];
-            [request setValue:YTPlayerUserAgent() forHTTPHeaderField:@"User-Agent"];
-            PLSend(request, ^(NSData *data, NSError *error) {
-                if (!data) return completion(nil, nil, error);
+            if (!info) {
+                if ([error.domain isEqualToString:YTInnerTubeErrorDomain]) Refusals()[videoID] = @{ @"date" : [NSDate date], @"error" : error };
+                return completion(nil, error);
+            }
+            PLSendForStream(info.playlistURL, ^(NSData *data, NSError *error) {
+                if (!data) return completion(nil, error);
                 NSString *master = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-                NSURL *sound = YTSoundPlaylistURL(master, info.playlistURL, info.audioTrackID);
-                if (!sound) PLLog(@"The playlist has no sound of its own (%lu bytes)", (unsigned long)data.length);
-                completion(sound, info.playlistURL, nil);
+                PLStream *stream = [[PLStream alloc] init];
+                stream.master = info.playlistURL;
+                stream.sound = YTSoundPlaylistURL(master, info.playlistURL, info.audioTrackID);
+                stream.loudness = info.loudness;
+                stream.loaded = [NSDate date];
+                if (!stream.sound) PLLog(@"The playlist has no sound of its own (%lu bytes)", (unsigned long)data.length);
+                Streams()[videoID] = stream;
+                completion(stream, nil);
             });
         });
     });

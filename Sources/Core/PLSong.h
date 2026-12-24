@@ -9,6 +9,7 @@
     NSString *_artist;
     NSString *_album;
     double _duration;
+    double _loudness;
     NSString *_imageURL;
     NSString *_artistID;
     NSString *_albumID;
@@ -20,6 +21,8 @@
 @property (nonatomic, copy) NSString *album;
 /// In seconds. 0 if not known.
 @property (nonatomic) double duration;
+/// See YTVolumeForLoudness. 0 if not known.
+@property (nonatomic) double loudness;
 /// A picture on the internet. Nil for songs on the phone.
 @property (nonatomic, copy) NSString *imageURL;
 /// The pages of its artist and album on YouTube Music.
