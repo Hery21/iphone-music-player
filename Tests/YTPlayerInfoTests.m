@@ -48,6 +48,14 @@ static void ReportsWhyASongCannotPlay(void) {
     Info(@"{}", @"Unknown status: no reason given");
 }
 
+static void ReadsTheLoudness(void) {
+    NSString *formats = @"{\"itag\":251,\"loudnessDb\":9},{\"itag\":140,\"loudnessDb\":6.5}";
+    YTAssert([Info(Reply(formats, @""), nil) loudness] == 6.5);
+    YTAssert([Info(Reply(@"", @""), nil) loudness] == 0);
+    YTAssert(YTVolumeForLoudness(-5) == 1);
+    YTAssert(YTVolumeForLoudness(20) > 0.099 && YTVolumeForLoudness(20) < 0.101);
+}
+
 static NSString *Media(NSString *group, NSString *track, NSString *address) {
     return [NSString stringWithFormat:@"#EXT-X-MEDIA:URI=\"%@\",TYPE=AUDIO,GROUP-ID=\"%@\",NAME=\"Default, or not\","
                                       @"YT-EXT-AUDIO-CONTENT-ID=\"%@\"\n",
@@ -72,6 +80,7 @@ static void FindsTheSoundPlaylist(void) {
 }
 
 void YTRunPlayerInfoTests(void) {
+    ReadsTheLoudness();
     FindsTheSoundPlaylist();
     ReadsThePlaylist();
     PrefersTheOriginalSoundOverTheDefault();

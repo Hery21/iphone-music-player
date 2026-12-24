@@ -2,10 +2,17 @@
 
 #import "YTJSON.h"
 
+#include <math.h>
+
 @implementation YTPlayerInfo
 @synthesize playlistURL = _playlistURL;
 @synthesize audioTrackID = _audioTrackID;
+@synthesize loudness = _loudness;
 @end
+
+double YTVolumeForLoudness(double loudness) {
+    return loudness > 0 ? pow(10, -MIN(loudness, 20) / 20) : 1;
+}
 
 /// Whether a format's `xtags` say that it is the original sound and not a dub.
 /// They are pairs of names and values, as a protobuf in URL-safe Base64.
@@ -52,6 +59,11 @@ YTPlayerInfo *YTPlayerInfoFromReply(NSData *reply, NSError **error) {
     YTPlayerInfo *info = [[YTPlayerInfo alloc] init];
     info.playlistURL = [NSURL URLWithString:playlist];
     info.audioTrackID = OriginalAudioTrackID(json);
+    for (id format in YTValueAt(json, @"streamingData.adaptiveFormats", [NSArray class])) {
+        // 140 is the AAC sound that we play.
+        if ([YTValueAt(format, @"itag", [NSNumber class]) integerValue] != 140) continue;
+        info.loudness = [YTValueAt(format, @"loudnessDb", [NSNumber class]) doubleValue];
+    }
     return info;
 }
 

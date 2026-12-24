@@ -70,7 +70,31 @@ NSURLRequest *YTPlayerRequest(NSString *videoID, NSString *visitorData) {
     });
 }
 
-NSURLRequest *YTSongSearchRequest(NSString *query) {
-    // `params` is YouTube's own code for the filter "songs".
-    return Request(@"67", MusicClient(), @"search", nil, @{ @"query" : query, @"params" : @"EgWKAQIIAQ==" });
+NSString *const YTChartsPage = @"FEmusic_charts";
+NSString *const YTNewAlbumsPage = @"FEmusic_new_releases_albums";
+
+static NSURLRequest *MusicRequest(NSString *endpoint, NSDictionary *parameters) {
+    return Request(@"67", MusicClient(), endpoint, nil, parameters);
+}
+
+NSURLRequest *YTSearchRequest(NSString *query, YTFilter filter) {
+    // YouTube's own codes for its filters.
+    NSArray *codes = @[ @"EgWKAQIIAQ==", @"EgWKAQIYAQ==", @"EgWKAQIgAQ==", @"EgWKAQIoAQ==" ];
+    return MusicRequest(@"search", @{ @"query" : query, @"params" : [codes objectAtIndex:filter] });
+}
+
+NSURLRequest *YTBrowseRequest(NSString *browseID) {
+    return MusicRequest(@"browse", @{ @"browseId" : browseID });
+}
+
+NSURLRequest *YTRadioRequest(NSString *videoID) {
+    return MusicRequest(@"next", @{
+        @"videoId" : videoID,
+        @"playlistId" : [@"RDAMVM" stringByAppendingString:videoID],
+        @"isAudioOnly" : [NSNumber numberWithBool:YES],
+    });
+}
+
+NSURLRequest *YTMoreRequest(NSURLRequest *request, NSString *continuation) {
+    return MusicRequest([[request URL] lastPathComponent], @{ @"continuation" : continuation });
 }

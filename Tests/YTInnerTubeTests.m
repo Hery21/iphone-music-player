@@ -40,12 +40,24 @@ static void PlayerRequestAcceptsContentWarnings(void) {
 }
 
 static void SearchRequestAsksYouTubeMusicForSongs(void) {
-    NSURLRequest *request = YTSongSearchRequest(@"big \"buck\" bunny");
+    NSURLRequest *request = YTSearchRequest(@"big \"buck\" bunny", YTFilterSongs);
     YTAssertEqual([[request URL] path], @"/youtubei/v1/search");
     YTAssertEqual([request valueForHTTPHeaderField:@"X-YouTube-Client-Name"], @"67");
     YTAssertEqual([Body(request) valueForKeyPath:@"context.client.clientName"], @"WEB_REMIX");
     YTAssertEqual([Body(request) valueForKeyPath:@"context.client.deviceModel"], nil);
     YTAssertEqual([Body(request) valueForKey:@"query"], @"big \"buck\" bunny");
+}
+
+static void AsksForPagesOfYouTubeMusic(void) {
+    YTAssertEqual([Body(YTSearchRequest(@"a", YTFilterPlaylists)) valueForKey:@"params"], @"EgWKAQIoAQ==");
+    YTAssertEqual([Body(YTBrowseRequest(@"VL1")) valueForKey:@"browseId"], @"VL1");
+    NSURLRequest *radio = YTRadioRequest(@"abc");
+    YTAssertEqual([[radio URL] path], @"/youtubei/v1/next");
+    YTAssertEqual([Body(radio) valueForKey:@"playlistId"], @"RDAMVMabc");
+    NSURLRequest *more = YTMoreRequest(radio, @"token");
+    YTAssertEqual([[more URL] path], @"/youtubei/v1/next");
+    YTAssertEqual([Body(more) valueForKey:@"continuation"], @"token");
+    YTAssertEqual([Body(more) valueForKey:@"videoId"], nil);
 }
 
 static void ReadsTheVisitorID(void) {
@@ -61,5 +73,6 @@ void YTRunInnerTubeTests(void) {
     PlayerRequestCarriesVideoAndVisitor();
     PlayerRequestAcceptsContentWarnings();
     SearchRequestAsksYouTubeMusicForSongs();
+    AsksForPagesOfYouTubeMusic();
     ReadsTheVisitorID();
 }

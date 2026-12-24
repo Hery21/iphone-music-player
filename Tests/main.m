@@ -4,19 +4,27 @@ int YTTestFailures = 0;
 
 void YTRunExpiryTests(void);
 void YTRunInnerTubeTests(void);
+void YTRunLibraryTests(void);
 void YTRunLyricsTests(void);
+void YTRunMusicPageTests(void);
 void YTRunPlayerInfoTests(void);
 void YTRunQueueTests(void);
+void YTRunSavedAudioTests(void);
 void YTRunSongTests(void);
+void YTRunTextTests(void);
 
 int main(void) {
     @autoreleasepool {
         YTRunExpiryTests();
         YTRunInnerTubeTests();
+        YTRunLibraryTests();
         YTRunLyricsTests();
+        YTRunMusicPageTests();
         YTRunPlayerInfoTests();
         YTRunQueueTests();
+        YTRunSavedAudioTests();
         YTRunSongTests();
+        YTRunTextTests();
     }
     fprintf(stderr, YTTestFailures ? "%d checks failed\n" : "All tests passed\n", YTTestFailures);
     return YTTestFailures != 0;
