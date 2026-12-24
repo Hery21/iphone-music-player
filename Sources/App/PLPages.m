@@ -29,13 +29,6 @@ static PLPlayer *Player(void) {
     return [PLPlayer shared];
 }
 
-/// The same colours for the same name, each time.
-static NSUInteger ColorsOfName(NSString *name) {
-    NSUInteger sum = 0;
-    for (NSUInteger i = 0; i < name.length; i++) sum = sum * 31 + [name characterAtIndex:i];
-    return sum;
-}
-
 static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firstRow) {
     page.letters = nil;
     if (names.count < LongList) return;
@@ -70,7 +63,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
     row.song = song;
     row.detail = song.artist;
     row.value = song.duration > 0 ? PLTimeText(song.duration) : nil;
-    row.colors = ColorsOfName(song.album ?: song.title);
+    row.colors = PLNumberOfName(song.album ?: song.title);
     __weak typeof(self) weakSelf = self;
     row.action = ^{ [Player() playSongs:songs startingAt:index shuffled:Player().queue.shuffled]; };
     row.holdAction = ^{ [weakSelf.navigator push:[weakSelf optionsPageForSong:song]]; };
@@ -111,7 +104,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
     row.value = [NSString stringWithFormat:@"%lu", (unsigned long)songs.count];
     row.detail = PLCountText(songs.count, @"song");
     row.song = songs.firstObject;
-    row.colors = ColorsOfName(title);
+    row.colors = PLNumberOfName(title);
     __weak typeof(self) weakSelf = self;
     row.action = ^{ [weakSelf.navigator push:page()]; };
     return row;
@@ -121,7 +114,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
     PLRow *row = [PLRow rowOfKind:PLRowList title:card.title];
     row.detail = card.subtitle;
     row.imageURL = card.imageURL;
-    row.colors = ColorsOfName(card.title);
+    row.colors = PLNumberOfName(card.title);
     __weak typeof(self) weakSelf = self;
     row.action = ^{ [weakSelf.navigator push:[weakSelf pageForCard:card]]; };
     return row;
@@ -190,7 +183,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
     PLPage *page = [[PLPage alloc] init];
     page.kind = PLPageOpen;
     page.title = title;
-    page.colors = ColorsOfName(title);
+    page.colors = PLNumberOfName(title);
     [self fillOpenPage:page detail:detail songs:songs];
     return page;
 }
@@ -363,7 +356,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
     page.title = card.title;
     page.detail = card.subtitle;
     page.imageURL = card.imageURL;
-    page.colors = ColorsOfName(card.title);
+    page.colors = PLNumberOfName(card.title);
     __weak typeof(self) weakSelf = self;
     __weak PLPage *weakPage = page;
     BOOL isArtist = card.isArtist;
@@ -383,7 +376,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
         if (part.title) card.title = weakPage.title = part.title;
         if (part.subtitle) card.subtitle = part.subtitle;
         if (part.imageURL) card.imageURL = weakPage.imageURL = part.imageURL;
-        weakPage.colors = ColorsOfName(card.title);
+        weakPage.colors = PLNumberOfName(card.title);
     }];
     return page;
 }
@@ -535,7 +528,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
     add(@"Take it out", @"trash", ^{ [Player() removeUpcomingAt:index]; });
     PLPage *page = [[PLPage alloc] init];
     page.title = song.title;
-    page.rows = [rows arrayByAddingObjectsFromArray:[self optionRowsForSong:song]];
+    page.rows = [[self optionRowsForSong:song] arrayByAddingObjectsFromArray:rows];
     return page;
 }
 
@@ -647,7 +640,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
         [Store() changed];
     }]];
     PLPage *page = [self optionsPageForSong:song];
-    page.rows = [rows arrayByAddingObjectsFromArray:page.rows];
+    page.rows = [page.rows arrayByAddingObjectsFromArray:rows];
     return page;
 }
 

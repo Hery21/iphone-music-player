@@ -2,7 +2,7 @@
 name: simulator
 on:
   push:
-    paths: ["Sources/**", "Resources/**", "tools/simulator.sh", ".github/workflows/simulator.yml"]
+    paths: ["Sources/**", "Resources/**", "tools/**", ".github/workflows/simulator.yml"]
 permissions:
   contents: read
 concurrency:
@@ -14,7 +14,10 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      # With "[online]" in the commit message, YouTube is asked for one video too.
       - run: tools/simulator.sh
+        env:
+          ONLINE: ${{ contains(github.event.head_commit.message, '[online]') && '1' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs on a Mac with Xcode (GitHub's, see .github/workflows/simulator.yml): builds the app for the iOS simulator, lets it
-# draw its screens with made-up songs, and collects the pictures in build/screens. No Xcode project is needed.
+# draw its screens with made-up songs, and collects the pictures in build/screens. Then the app
+# plays and saves sound made here. With ONLINE=1 it also asks YouTube for one video, Big Buck Bunny, which is free to use. No Xcode project is needed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 app=build/simulator/Deck.app
@@ -11,20 +12,27 @@ xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=12.0 -f
     -framework MediaPlayer -framework QuartzCore -framework UIKit -framework Foundation \
     Sources/Core/*.m Sources/App/*.m -o "$app/Deck"
 cp -R Resources/ "$app/"
+/usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' "$app/Info.plist"
 codesign --force --sign - "$app"
 device=$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
 xcrun simctl boot "$device" || true
 xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl install "$device" "$app"
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Resources/Info.plist)
-SIMCTL_CHILD_PL_DEMO=1 xcrun simctl launch --console-pty "$device" "$bundle" > build/screens/log.txt 2>&1 &
+data=$(xcrun simctl get_app_container "$device" "$bundle" data)
+python3 tools/make-sound.py build/sound
+mkdir -p "$data/Documents" && cp build/sound/short.m4a "$data/Documents/"
+python3 -m http.server 8765 --bind 127.0.0.1 --directory build/sound >/dev/null 2>&1 &
+[ -n "${ONLINE:-}" ] && export SIMCTL_CHILD_PL_ONLINE=1
+xcrun simctl launch --console-pty "$device" "$bundle" > build/screens/log.txt 2>&1 &
 running=$!
-for _ in $(seq 60); do
+for _ in $(seq 120); do
     grep -q 'DONE' build/screens/log.txt && break
     kill -0 $running 2>/dev/null || break
     sleep 3
 done
-data=$(xcrun simctl get_app_container "$device" "$bundle" data)
 cp "$data"/Documents/*.png "$data"/Documents/report.txt build/screens/ 2>/dev/null || true
 ls -la build/screens
 grep -q 'DONE' build/screens/log.txt || { echo "The app stopped before all screens were drawn:"; head -c 4000 build/screens/log.txt; exit 1; }
+grep -E 'PASSED|FAILED|played|skipped|Saved|saved' build/screens/log.txt | cut -d']' -f2-
+! grep -q 'FAILED' build/screens/log.txt

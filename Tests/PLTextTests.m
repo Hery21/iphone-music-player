@@ -16,6 +16,8 @@ static void WritesTexts(void) {
     YTAssert(PLSecondsFromText(nil) == 0);
     YTAssertEqual(PLCountText(1, @"song"), @"1 song");
     YTAssertEqual(PLCountText(0, @"song"), @"0 songs");
+    YTAssert(PLNumberOfName(@"ab") == 97 * 31 + 98);
+    YTAssert(PLNumberOfName(nil) == 0);
     YTAssertEqual(PLSizeText(340400000), @"340 MB");
     YTAssertEqual(PLSizeText(1240000000), @"1.2 GB");
 }

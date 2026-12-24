@@ -6,6 +6,7 @@
 #import "PLPictures.h"
 #import "PLPlayer.h"
 #import "PLSong.h"
+#import "PLText.h"
 
 static const CGFloat StatusBar = 20, WheelSize = 206, Frame = 2, StripHeight = 30;
 
@@ -634,6 +635,11 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     [self.host selectTab:button.tag];
 }
 
+/// The wheel is quick enough for long lists, and the letters would be in the way of the selection.
+- (NSArray<NSString *> *)sectionIndexTitlesForTableView:(UITableView *)tableView {
+    return nil;
+}
+
 - (void)didPickSong {
     [self openPlaying];
 }
@@ -783,8 +789,7 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     self.songArtist.text = player.isLoading ? @"Loading…" : song.artist;
     self.songAlbum.text = song.album;
     self.wordsTitle.text = song.title;
-    NSUInteger colors = song.title.length;
-    self.cover.image = PLSunset(colors, 148);
+    self.cover.image = PLSunset(PLNumberOfName(song.album ?: song.title), 148);
     __weak typeof(self) weakSelf = self;
     PLLoadCover(song, 148, ^(UIImage *image) {
         if (image && [PLPlayer shared].song == song) weakSelf.cover.image = image;

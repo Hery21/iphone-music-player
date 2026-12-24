@@ -8,6 +8,7 @@
 #import "PLPlayer.h"
 #import "PLReport.h"
 #import "PLRootViewController.h"
+#import "PLSaver.h"
 #import "PLSettings.h"
 #import "PLSong.h"
 #import "PLStore.h"
@@ -43,9 +44,59 @@ static void Picture(UIWindow *window, NSString *name) {
     [data writeToURL:[folder URLByAppendingPathComponent:[name stringByAppendingString:@".png"]] atomically:YES];
 }
 
+/// Waits until something is true. Notes in the report whether it became true in time.
+static void Expect(NSString *what, NSTimeInterval seconds, BOOL (^isTrue)(void), void (^then)(void)) {
+    if (isTrue() || seconds <= 0) {
+        PLLog(@"%@: %@", isTrue() ? @"PASSED" : @"FAILED", what);
+        return then();
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ Expect(what, seconds - 0.25, isTrue, then); });
+}
+
+/// Plays, saves and moves within real sound, from the files and the server that tools/simulator.sh made.
+static void RunSoundTest(void) {
+    PLPlayer *player = [PLPlayer shared];
+    PLStore *store = [PLStore shared];
+    [player stopPretending];
+    player.keepsPlaying = NO;
+    PLSong *file = PLSongMake(@"file", @"short.m4a", @"A file", nil), *stream = PLSongMake(@"youtube", @"local", @"A stream", nil);
+    PLSong *missing = PLSongMake(@"file", @"missing.m4a", @"A missing file", nil), *online = PLSongMake(@"youtube", @"aqz-KE-bpKQ", @"Big Buck Bunny", nil);
+    BOOL (^isPlaying)(PLSong *, double) = ^BOOL(PLSong *song, double position) { return [player.song isEqual:song] && player.position > position; };
+
+    void (^testOnline)(void) = ^{
+        if (!getenv("PL_ONLINE")) return PLLog(@"DONE");
+        [player playSongs:@[ online ] startingAt:0 shuffled:NO];
+        Expect(@"a video from YouTube plays", 40, ^BOOL { return isPlaying(online, 8); }, ^{
+            [player pause];
+            [[PLSaver shared] saveSongs:@[ online ]];
+            Expect(@"it is saved", 120, ^BOOL { return [store isOnPhone:online]; }, ^{ PLLog(@"DONE"); });
+        });
+    };
+    void (^testSaving)(void) = ^{
+        [player pause];
+        [[PLSaver shared] saveSongs:@[ stream ]];
+        Expect(@"the stream is saved", 20, ^BOOL { return [store isOnPhone:stream]; }, ^{
+            [player playSongs:@[ stream ] startingAt:0 shuffled:NO];
+            Expect(@"the saved song plays from the phone", 15, ^BOOL { return isPlaying(stream, 1) && fabs(player.duration - 20) < 1; }, ^{
+                [player seekTo:16];
+                Expect(@"it goes on where the user moved to", 10, ^BOOL { return isPlaying(stream, 17); }, ^{
+                    Expect(@"the queue ends", 15, ^BOOL { return !player.song && !player.isPlaying; }, testOnline);
+                });
+            });
+        });
+    };
+    [player playSongs:@[ file, missing, stream ] startingAt:0 shuffled:NO];
+    Expect(@"a file plays", 15, ^BOOL { return isPlaying(file, 0.5); }, ^{
+        Expect(@"the next song follows, past one that is missing", 20, ^BOOL { return isPlaying(stream, 2); }, ^{
+            [player seekTo:12];
+            Expect(@"moving within a stream", 15, ^BOOL { return isPlaying(stream, 13); }, testSaving);
+        });
+    });
+}
+
 /// Does the steps one after the other, with time for UIKit to draw in between.
 static void Run(NSMutableArray<void (^)(void)> *steps) {
-    if (!steps.count) return PLLog(@"DONE");
+    if (!steps.count) return RunSoundTest();
     void (^step)(void) = steps.firstObject;
     [steps removeObjectAtIndex:0];
     step();

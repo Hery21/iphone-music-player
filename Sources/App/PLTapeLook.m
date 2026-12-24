@@ -4,6 +4,7 @@
 #import "PLPictures.h"
 #import "PLPlayer.h"
 #import "PLSong.h"
+#import "PLText.h"
 
 static const CGFloat StatusBar = 20, TabsHeight = 54, MiniHeight = 52, KeysHeight = 78;
 
@@ -790,8 +791,7 @@ static UIFont *NoteFont(void) {
     PLPlayer *player = [PLPlayer shared];
     PLSong *song = player.song;
     // The cassette of an album has the same colours as its songs in the lists.
-    NSUInteger number = 0;
-    for (NSUInteger i = 0; i < (song.album ?: song.title).length; i++) number = number * 31 + [(song.album ?: song.title) characterAtIndex:i];
+    NSUInteger number = PLNumberOfName(song.album ?: song.title);
     NSArray<UIColor *> *colors = PLTapeColors(number);
     self.mini.backgroundColor = self.wordsHeader.backgroundColor = colors[0];
     self.miniStripe.backgroundColor = self.wordsStripe.backgroundColor = colors[1];

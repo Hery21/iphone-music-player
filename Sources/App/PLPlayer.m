@@ -559,6 +559,10 @@ static NSURL *QueueFile(void) {
     self.isOpen = NO;
     [self changed];
 }
+
+- (void)stopPretending {
+    self.pretendedDuration = 0;
+}
 #endif
 
 @end

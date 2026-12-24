@@ -17,6 +17,12 @@ NSString *PLCountText(NSUInteger count, NSString *noun) {
     return [NSString stringWithFormat:@"%lu %@%@", (unsigned long)count, noun, count == 1 ? @"" : @"s"];
 }
 
+NSUInteger PLNumberOfName(NSString *name) {
+    uint32_t number = 0;
+    for (NSUInteger i = 0; i < [name length]; i++) number = number * 31 + [name characterAtIndex:i];
+    return number;
+}
+
 NSString *PLSizeText(unsigned long long bytes) {
     double megabytes = bytes / 1e6;
     if (megabytes >= 1000) return [NSString stringWithFormat:@"%.1f GB", megabytes / 1000];

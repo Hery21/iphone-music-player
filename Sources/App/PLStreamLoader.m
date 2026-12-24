@@ -62,6 +62,14 @@ void PLForgetStream(NSString *videoID) {
 }
 
 void PLLoadStream(NSString *videoID, void (^completion)(PLStream *stream, NSError *error)) {
+#if PL_DEMO
+    // A stream from the Mac that runs the simulator: see tools/simulator.sh.
+    if ([videoID isEqualToString:@"local"]) {
+        PLStream *local = [[PLStream alloc] init];
+        local.sound = local.master = [NSURL URLWithString:@"http://localhost:8765/sound.m3u8"];
+        return completion(local, nil);
+    }
+#endif
     PLStream *known = Streams()[videoID];
     if (known && -known.loaded.timeIntervalSinceNow < StreamLife) return completion(known, nil);
     NSDictionary *refusal = Refusals()[videoID];

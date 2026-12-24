@@ -58,6 +58,7 @@ extern NSNotificationName const PLPlayerDidSkip;
 
 #if PL_DEMO
 - (void)pretendToPlay:(NSArray<PLSong *> *)songs at:(double)position;
+- (void)stopPretending;
 #endif
 
 @end
