@@ -60,18 +60,9 @@ static void RunSoundTest(void) {
     [player stopPretending];
     player.keepsPlaying = NO;
     PLSong *file = PLSongMake(@"file", @"short.m4a", @"A file", nil), *stream = PLSongMake(@"youtube", @"local", @"A stream", nil);
-    PLSong *missing = PLSongMake(@"file", @"missing.m4a", @"A missing file", nil), *online = PLSongMake(@"youtube", @"aqz-KE-bpKQ", @"Big Buck Bunny", nil);
+    PLSong *missing = PLSongMake(@"file", @"missing.m4a", @"A missing file", nil);
     BOOL (^isPlaying)(PLSong *, double) = ^BOOL(PLSong *song, double position) { return [player.song isEqual:song] && player.position > position; };
 
-    void (^testOnline)(void) = ^{
-        if (!getenv("PL_ONLINE")) return PLLog(@"DONE");
-        [player playSongs:@[ online ] startingAt:0 shuffled:NO];
-        Expect(@"a video from YouTube plays", 40, ^BOOL { return isPlaying(online, 8); }, ^{
-            [player pause];
-            [[PLSaver shared] saveSongs:@[ online ]];
-            Expect(@"it is saved", 120, ^BOOL { return [store isOnPhone:online]; }, ^{ PLLog(@"DONE"); });
-        });
-    };
     void (^testSaving)(void) = ^{
         [player pause];
         [[PLSaver shared] saveSongs:@[ stream ]];
@@ -80,7 +71,7 @@ static void RunSoundTest(void) {
             Expect(@"the saved song plays from the phone", 15, ^BOOL { return isPlaying(stream, 1) && fabs(player.duration - 20) < 1; }, ^{
                 [player seekTo:16];
                 Expect(@"it goes on where the user moved to", 10, ^BOOL { return isPlaying(stream, 17); }, ^{
-                    Expect(@"the queue ends", 15, ^BOOL { return !player.song && !player.isPlaying; }, testOnline);
+                    Expect(@"the queue ends", 15, ^BOOL { return !player.song && !player.isPlaying; }, ^{ PLLog(@"DONE"); });
                 });
             });
         });

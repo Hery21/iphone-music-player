@@ -1,7 +1,13 @@
 # Install, use and test
 
-**State: built, with the core tested on Linux and the screens seen in Apple's simulator. Not yet seen on the phone.** What is
-proven where is in the checklist below.
+**State: built. Not yet seen on the phone.**
+
+| Proven where | What |
+|---|---|
+| Tests on Linux | The core: queue, library, sorting, lyrics, pages of YouTube Music, writing saved songs |
+| Real replies, from the cloud | Search, albums, artists, charts and radio are read correctly |
+| Apple's simulator (iOS , not 12) | All screens in both looks; playing files and an HLS stream made like YouTube's, moving within them, saving, skipping what is missing |
+| **Nowhere yet** | Installing on iOS 12; the Music app's songs; **any sound from YouTube**; lyrics from LRCLib; lock screen, calls, headphones; touching the wheel; speed on the A7 |
 
 ## Install, from the Ubuntu PC
 

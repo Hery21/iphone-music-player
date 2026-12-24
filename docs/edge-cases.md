@@ -1,0 +1,19 @@
+# Edge cases and lessons
+
+What went wrong or nearly did. **Seen** in the simulator, **tested** on Linux, **read**, or **expected**, which means not
+proven. OldTube's [list](https://github.com/Hery21/yt-old-idevice/blob/main/docs/edge-cases.md) holds here too.
+
+- `viewWithTag:` also finds the view itself. A tab button with tag 2 was taken for its own label, and the app crashed at the
+  start (seen).
+- An `.ipa` of an earlier build hides that the present one failed, and a chain of commands goes on after an error. Use
+  `tools/check.sh` (a commit that did not build was pushed once).
+- YouTube refuses GitHub's machines with its bot check (seen), and the cloud with HTTP 403 after about 40 questions in a few
+  minutes (seen). Do not test against it in a loop.
+- An album's songs have no artist in their rows: it is in the page's header (tested on a real reply). Some album songs are
+  their music video's version, which can have another length (read).
+- Below each playlist and album is a "continuation" for other playlists. Only those of real lists are followed (tested).
+- Right after the start the Music app's songs are not known yet. Do not take that for "no cover" or "song is gone".
+- No sound plays while a song loads, and iOS halts a silent app when the phone is locked: hence the background task (expected).
+- The app has a launch picture, because without one iOS letterboxes it. A launch screen would need Xcode.
+- iOS 12's only way to change the volume is the slider inside `MPVolumeView` (expected to work on the phone).
+- A saved song's `.m4a` has the same samples as the stream: `ffmpeg` decodes both to identical sound (tested).

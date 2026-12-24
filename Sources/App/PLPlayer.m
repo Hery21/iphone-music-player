@@ -205,6 +205,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
     self.preparedNext = NO;
     self.wasInBackground = NO;
     self.isSeeking = NO;
+    self.source = nil;
     self.cover = nil;
     self.lastProgress = [NSDate date];
     PLSong *song = self.song;

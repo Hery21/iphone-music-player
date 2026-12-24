@@ -5,7 +5,7 @@ YouTube Music. Objective-C and UIKit, built on Linux with Theos, installed over 
 
 Read [docs/plan.md](docs/plan.md) first: decisions, design and milestones; its checkboxes are the record of progress. [docs/using.md](docs/using.md) says what was seen
 working on the phone. Then
-[docs/research.md](docs/research.md) for how OldTube and ytm-rs do it.
+[docs/edge-cases.md](docs/edge-cases.md) for pitfalls, and [docs/research.md](docs/research.md) for how OldTube and ytm-rs do it.
 
 - `tools/check.sh`: core tests on Linux, and the build. Run before every commit, and commit only if it succeeds.
 - `THEOS=~/theos make -C Tests`: only the core tests.

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs on a Mac with Xcode (GitHub's, see .github/workflows/simulator.yml): builds the app for the iOS simulator, lets it
 # draw its screens with made-up songs, and collects the pictures in build/screens. Then the app
-# plays and saves sound made here. With ONLINE=1 it also asks YouTube for one video, Big Buck Bunny, which is free to use. No Xcode project is needed.
+# plays and saves sound made here. No Xcode project is needed. YouTube is not asked: it refuses GitHub's machines
+# ("confirm you're not a bot", tried once on 2026-12-24).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 app=build/simulator/Deck.app
@@ -23,7 +24,6 @@ data=$(xcrun simctl get_app_container "$device" "$bundle" data)
 python3 tools/make-sound.py build/sound
 mkdir -p "$data/Documents" && cp build/sound/short.m4a "$data/Documents/"
 python3 -m http.server 8765 --bind 127.0.0.1 --directory build/sound >/dev/null 2>&1 &
-[ -n "${ONLINE:-}" ] && export SIMCTL_CHILD_PL_ONLINE=1
 xcrun simctl launch --console-pty "$device" "$bundle" > build/screens/log.txt 2>&1 &
 running=$!
 for _ in $(seq 120); do
