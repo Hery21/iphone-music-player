@@ -67,7 +67,7 @@ void PLLoadStream(NSString *videoID, void (^completion)(PLStream *stream, NSErro
     if ([videoID isEqualToString:@"local"]) {
         PLStream *local = [[PLStream alloc] init];
         local.sound = local.master = [NSURL URLWithString:@"http://localhost:8765/sound.m3u8"];
-        local.bitsPerSecond = 130000;
+        local.bitsPerSecond = 129478; // As YouTube says of its songs.
         return completion(local, nil);
     }
 #endif

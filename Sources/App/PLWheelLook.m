@@ -502,8 +502,10 @@ static UIFont *NoteFont(PLPalette *palette) {
     [self layoutPage];
 
     CGFloat width = inside.size.width, height = inside.size.height, coverSize = MIN(round(width / 2), height - 130), text = coverSize + 28;
-    self.cover.frame = CGRectMake(14, 16, coverSize, coverSize);
-    [self layoutSongTextsAt:text width:width - text - 10 height:coverSize];
+    // In the middle of the space above the seek bar.
+    CGFloat top = 12 + MAX(0, round((height - 48 - 52 - 12 - coverSize) / 2));
+    self.cover.frame = CGRectMake(14, top, coverSize, coverSize);
+    [self layoutSongTextsAt:CGPointMake(text, top) width:width - text - 10 height:coverSize];
     self.seekBar.frame = CGRectMake(14, height - 48 - 52, width - 28, 44);
     CGFloat step = (width - 12) / 5;
     for (NSUInteger i = 0; i < 5; i++) self.playingKeys[i].frame = CGRectMake(6 + i * step, height - 48, step, 44);
@@ -513,16 +515,16 @@ static UIFont *NoteFont(PLPalette *palette) {
     self.lyricsView.frame = CGRectMake(0, 44, width, height - 44);
 }
 
-- (void)layoutSongTextsAt:(CGFloat)x width:(CGFloat)width height:(CGFloat)height {
+- (void)layoutSongTextsAt:(CGPoint)place width:(CGFloat)width height:(CGFloat)height {
     NSArray<UILabel *> *labels = @[ self.songTitle, self.songArtist, self.songAlbum ];
     CGFloat heights[3], total = 0;
     for (NSUInteger i = 0; i < 3; i++) {
         heights[i] = labels[i].text.length ? ceil([labels[i] sizeThatFits:CGSizeMake(width, 200)].height) : 0;
         total += heights[i] + (i && heights[i] ? 7 : 0);
     }
-    CGFloat y = 16 + MAX(0, (height - total) / 2);
+    CGFloat y = place.y + MAX(0, (height - total) / 2);
     for (NSUInteger i = 0; i < 3; i++) {
-        labels[i].frame = CGRectMake(x, y, width, heights[i]);
+        labels[i].frame = CGRectMake(place.x, y, width, heights[i]);
         y += heights[i] + (heights[i] ? 7 : 0);
     }
 }

@@ -799,7 +799,9 @@ static PLRow *Choice(NSString *title, NSArray<NSString *> *choices, NSInteger ch
         page.rows = rows;
     };
     page.reload(page);
-    page.selectedRow = 1;
+    // After the faders. A setting of the user's own is no preset.
+    NSUInteger present = [PLEqualizerPresets() indexOfObject:PLEqualizerPresetOfGains(Player().equalizer)];
+    page.selectedRow = present == NSNotFound ? 1 : (NSInteger)present + 1;
     return page;
 }
 

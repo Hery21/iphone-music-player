@@ -192,6 +192,7 @@ void PLRunDemo(UIWindow *window) {
             shoot(named(@"1-songs"), ^{ look == PLLookClassic ? [root openMenu] : [root selectTab:0]; });
             shoot(named(@"2-equalizer"), ^{
                 [root selectTab:3];
+                [root selectTab:3]; // Again, to leave the page that was open.
                 root.page.rows[3].action();
             });
             shoot(named(@"3-playing"), ^{
