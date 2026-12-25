@@ -1,4 +1,4 @@
-"""Makes sound for the test in the simulator: short.m4a, and sound.m3u8 with pieces like YouTube's (AAC in ADTS frames
+"""Makes sound for the test in the simulator: short files in AAC, FLAC and Apple Lossless, and sound.m3u8 with pieces like YouTube's (AAC in ADTS frames
 behind an ID3 tag with the time). Needs macOS's afconvert."""
 import math, os, struct, subprocess, sys, wave
 
@@ -16,13 +16,16 @@ def tone(name, seconds):
         file.writeframes(b"".join(struct.pack("<hh", value, value) for value in values))
 
 
-def convert(source, target, kind):
-    subprocess.run(["afconvert", "-f", kind, "-d", "aac", "-b", "128000", source, target], check=True)
+def convert(source, target, kind, codec="aac"):
+    rate = ["-b", "128000"] if codec == "aac" else []
+    subprocess.run(["afconvert", "-f", kind, "-d", codec, *rate, source, target], check=True)
 
 
 wav = os.path.join(folder, "tone.wav")
 tone(wav, 3)
 convert(wav, os.path.join(folder, "short.m4a"), "m4af")
+convert(wav, os.path.join(folder, "short-flac.flac"), "flac", "flac")
+convert(wav, os.path.join(folder, "short-alac.m4a"), "m4af", "alac")
 tone(wav, 20)
 adts = os.path.join(folder, "tone.aac")
 convert(wav, adts, "adts")

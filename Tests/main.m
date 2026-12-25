@@ -8,6 +8,7 @@ void YTRunLibraryTests(void);
 void YTRunLyricsTests(void);
 void YTRunMusicPageTests(void);
 void YTRunPlayerInfoTests(void);
+void YTRunQualityTests(void);
 void YTRunQueueTests(void);
 void YTRunSavedAudioTests(void);
 void YTRunSongTests(void);
@@ -21,6 +22,7 @@ int main(void) {
         YTRunLyricsTests();
         YTRunMusicPageTests();
         YTRunPlayerInfoTests();
+        YTRunQualityTests();
         YTRunQueueTests();
         YTRunSavedAudioTests();
         YTRunSongTests();

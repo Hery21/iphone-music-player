@@ -14,6 +14,8 @@ void PLSendForStream(NSURL *url, void (^completion)(NSData *data, NSError *error
 /// With the picture as well.
 @property (nonatomic, strong) NSURL *master;
 @property (nonatomic) double loudness;
+/// Of `sound`. 0 if not known.
+@property (nonatomic) double bitsPerSecond;
 @end
 
 /// The only code that asks YouTube for a song. It asks once: a refusal is an answer.

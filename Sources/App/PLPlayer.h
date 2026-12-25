@@ -25,6 +25,8 @@ extern NSNotificationName const PLPlayerDidSkip;
 @property (nonatomic, readonly) double position;
 /// 0 if not known.
 @property (nonatomic, readonly) double duration;
+/// Such as "Lossless 16-bit/44.1 kHz". Nil until it is known.
+@property (nonatomic, readonly) NSString *quality;
 @property (nonatomic, readonly) NSString *problem;
 
 - (void)playSongs:(NSArray<PLSong *> *)songs startingAt:(NSUInteger)index shuffled:(BOOL)shuffled;

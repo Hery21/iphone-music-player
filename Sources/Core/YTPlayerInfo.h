@@ -6,6 +6,7 @@
     NSURL *_playlistURL;
     NSString *_audioTrackID;
     double _loudness;
+    double _bitsPerSecond;
 }
 /// The HLS master playlist. It contains the user's IP address: never log it.
 @property (nonatomic, copy) NSURL *playlistURL;
@@ -13,6 +14,8 @@
 @property (nonatomic, copy) NSString *audioTrackID;
 /// How much louder than YouTube's usual level the song is, in decibels. Negative if it is quieter.
 @property (nonatomic) double loudness;
+/// Of the AAC sound. 0 if not known.
+@property (nonatomic) double bitsPerSecond;
 @end
 
 /// The volume, from 0 to 1, that brings a song of this loudness to the usual level. Quiet songs stay as they are.

@@ -8,6 +8,7 @@
 @synthesize playlistURL = _playlistURL;
 @synthesize audioTrackID = _audioTrackID;
 @synthesize loudness = _loudness;
+@synthesize bitsPerSecond = _bitsPerSecond;
 @end
 
 double YTVolumeForLoudness(double loudness) {
@@ -63,6 +64,7 @@ YTPlayerInfo *YTPlayerInfoFromReply(NSData *reply, NSError **error) {
         // 140 is the AAC sound that we play.
         if ([YTValueAt(format, @"itag", [NSNumber class]) integerValue] != 140) continue;
         info.loudness = [YTValueAt(format, @"loudnessDb", [NSNumber class]) doubleValue];
+        info.bitsPerSecond = [(YTValueAt(format, @"averageBitrate", [NSNumber class]) ?: YTValueAt(format, @"bitrate", [NSNumber class])) doubleValue];
     }
     return info;
 }

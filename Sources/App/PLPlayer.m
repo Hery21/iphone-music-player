@@ -6,6 +6,7 @@
 
 #import "PLLibrary.h"
 #import "PLPictures.h"
+#import "PLQuality.h"
 #import "PLReport.h"
 #import "PLSong.h"
 #import "PLStore.h"
@@ -37,6 +38,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
 @property (nonatomic) BOOL isPlaying;
 @property (nonatomic) double position;
 @property (nonatomic) double pretendedDuration;
+@property (nonatomic, copy) NSString *quality;
 @property (nonatomic, copy) NSString *problem;
 /// Counts the times a song was begun, so that late answers for an earlier one can be told apart.
 @property (nonatomic) NSUInteger turn;
@@ -206,6 +208,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
     self.wasInBackground = NO;
     self.isSeeking = NO;
     self.source = nil;
+    self.quality = nil;
     self.cover = nil;
     self.lastProgress = [NSDate date];
     PLSong *song = self.song;
@@ -239,7 +242,8 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
     NSURL *file = [[PLStore shared] localURLOfSong:song];
     if (file) {
         self.player.volume = (float)YTVolumeForLoudness(song.loudness);
-        return [self openURL:file source:@"on this phone"];
+        [self openURL:file source:@"on this phone"];
+        return [self readQualityOf:(AVURLAsset *)self.player.currentItem.asset];
     }
     if (!song.videoID && [PLStore shared].isReading) {
         // Right after the start the songs are not known yet.
@@ -254,8 +258,32 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
         if (!stream) return [self failWithText:PLDescribe(error)];
         self.player.volume = (float)YTVolumeForLoudness(stream.loudness);
         self.fallback = stream.sound ? stream.master : nil;
+        // The parts of a stream do not say how they are encoded, but YouTube did. It is the AAC sound in both playlists.
+        self.quality = PLQualityText('aac ', stream.sound ? stream.bitsPerSecond : 0, 0, 0);
         [self openURL:stream.sound ?: stream.master source:stream.sound ? @"sound only" : @"with picture"];
     });
+}
+
+/// Files say themselves how they are encoded.
+- (void)readQualityOf:(AVURLAsset *)asset {
+    NSUInteger turn = self.turn;
+    [asset loadValuesAsynchronouslyForKeys:@[ @"tracks" ] completionHandler:^{
+        if ([asset statusOfValueForKey:@"tracks" error:NULL] != AVKeyValueStatusLoaded) return;
+        AVAssetTrack *track = [asset tracksWithMediaType:AVMediaTypeAudio].firstObject;
+        CMFormatDescriptionRef format = (__bridge CMFormatDescriptionRef)track.formatDescriptions.firstObject;
+        if (!format) return;
+        const AudioStreamBasicDescription *details = CMAudioFormatDescriptionGetStreamBasicDescription(format);
+        FourCharCode codec = CMFormatDescriptionGetMediaSubType(format);
+        // Lossless formats give the size of their samples as a number from 1 to 4.
+        static const int bits[] = { 0, 16, 20, 24, 32 };
+        int size = !details ? 0 : codec == kAudioFormatLinearPCM ? (int)details->mBitsPerChannel : details->mFormatFlags <= 4 ? bits[details->mFormatFlags] : 0;
+        NSString *quality = PLQualityText(codec, track.estimatedDataRate, details ? details->mSampleRate : 0, size);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (turn != self.turn) return;
+            self.quality = quality;
+            [self changed];
+        });
+    }];
 }
 
 - (void)openURL:(NSURL *)url source:(NSString *)source {
@@ -384,7 +412,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
     AVPlayerItemAccessLogEvent *log = self.player.currentItem.accessLog.events.lastObject;
     NSString *stream = log ? [NSString stringWithFormat:@", %.0f kbps, %ld stalls", log.indicatedBitrate / 1000, (long)log.numberOfStalls] : @"";
     PLLog(@"%@ \"%@\": %@ at %@ of %@ (%@%@%@)", song.songID, song.title, result, PLTimeText(self.position), PLTimeText(self.duration),
-          self.source ?: @"not opened", stream, self.wasInBackground ? @", in the background" : @"");
+          [(self.source ?: @"not opened") stringByAppendingFormat:@", %@", self.quality ?: @"unknown quality"], stream, self.wasInBackground ? @", in the background" : @"");
 }
 
 - (void)itemDidEnd:(NSNotification *)notification {
@@ -568,6 +596,7 @@ static NSURL *QueueFile(void) {
 - (void)pretendToPlay:(NSArray<PLSong *> *)songs at:(double)position {
     self.queue = [[PLQueue alloc] initWithItems:songs startingAt:1 shuffled:NO];
     self.pretendedDuration = self.song.duration;
+    self.quality = PLQualityText('flac', 0, 44100, 16);
     self.position = position;
     self.isPlaying = YES;
     self.isOpen = NO;

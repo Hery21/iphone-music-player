@@ -49,8 +49,9 @@ static void ReportsWhyASongCannotPlay(void) {
 }
 
 static void ReadsTheLoudness(void) {
-    NSString *formats = @"{\"itag\":251,\"loudnessDb\":9},{\"itag\":140,\"loudnessDb\":6.5}";
+    NSString *formats = @"{\"itag\":251,\"loudnessDb\":9},{\"itag\":140,\"loudnessDb\":6.5,\"bitrate\":131000,\"averageBitrate\":129478}";
     YTAssert([Info(Reply(formats, @""), nil) loudness] == 6.5);
+    YTAssert([Info(Reply(formats, @""), nil) bitsPerSecond] == 129478);
     YTAssert([Info(Reply(@"", @""), nil) loudness] == 0);
     YTAssert(YTVolumeForLoudness(-5) == 1);
     YTAssert(YTVolumeForLoudness(20) > 0.099 && YTVolumeForLoudness(20) < 0.101);

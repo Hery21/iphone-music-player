@@ -67,6 +67,7 @@ void PLLoadStream(NSString *videoID, void (^completion)(PLStream *stream, NSErro
     if ([videoID isEqualToString:@"local"]) {
         PLStream *local = [[PLStream alloc] init];
         local.sound = local.master = [NSURL URLWithString:@"http://localhost:8765/sound.m3u8"];
+        local.bitsPerSecond = 130000;
         return completion(local, nil);
     }
 #endif
@@ -90,6 +91,7 @@ void PLLoadStream(NSString *videoID, void (^completion)(PLStream *stream, NSErro
                 stream.master = info.playlistURL;
                 stream.sound = YTSoundPlaylistURL(master, info.playlistURL, info.audioTrackID);
                 stream.loudness = info.loudness;
+                stream.bitsPerSecond = info.bitsPerSecond;
                 stream.loaded = [NSDate date];
                 if (!stream.sound) PLLog(@"The playlist has no sound of its own (%lu bytes)", (unsigned long)data.length);
                 Streams()[videoID] = stream;

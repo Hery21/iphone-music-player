@@ -153,6 +153,7 @@ How it stays one app:
 ### M6: Comfort
 
 - [x] Sleep timer
+- [x] The quality of the song on Now playing, such as "Lossless 16-bit/44.1 kHz" or "AAC 256 kbps"
 
 **Not planned:** Google sign-in, video, Opus, crossfade, equaliser, casting, podcasts, App Store.
 

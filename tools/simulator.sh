@@ -24,7 +24,7 @@ xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl install "$device" "$app"
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Resources/Info.plist)
 data=$(xcrun simctl get_app_container "$device" "$bundle" data)
-mkdir -p "$data/Documents" && cp build/sound/short.m4a "$data/Documents/"
+mkdir -p "$data/Documents" && cp build/sound/short* "$data/Documents/"
 python3 -m http.server 8765 --bind 127.0.0.1 --directory build/sound >/dev/null 2>&1 &
 xcrun simctl launch --console-pty "$device" "$bundle" > build/screens/log.txt 2>&1 &
 running=$!

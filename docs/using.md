@@ -14,7 +14,7 @@
 xtool must be logged in with your Apple ID, as for Vidya. Connect only the iPhone 5s, unlock it, and trust the PC.
 
 ```bash
-xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.3.0.ipa
+xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.4.0.ipa
 ```
 
 Then on the phone: Settings, General, Device Management (or Profiles), your Apple ID, Trust.
@@ -74,6 +74,7 @@ Then Settings, App opens until, Send the report. It says how each song played. R
 - ☐ Wheel: turning is precise when slow and quick when fast; pressing a key does not turn; usable with one thumb
 - ☐ Classic: the menu, going back with MENU, and the cover moving beside the menu
 - ☐ Changing the look while a song plays does not interrupt it
+- ☐ Now playing says the quality of a song: lossless, or its format and bitrate
 - ☐ Lyrics follow the song; tapping a line goes there
 - ☐ Long lists scroll smoothly; the letters at the side work
 

@@ -76,11 +76,23 @@ static void RunSoundTest(void) {
             });
         });
     };
+    PLSong *flac = PLSongMake(@"file", @"short-flac.flac", @"FLAC", nil), *alac = PLSongMake(@"file", @"short-alac.m4a", @"ALAC", nil);
+    void (^testStream)(void) = ^{
     [player playSongs:@[ file, missing, stream ] startingAt:0 shuffled:NO];
     Expect(@"a file plays", 15, ^BOOL { return isPlaying(file, 0.5); }, ^{
-        Expect(@"the next song follows, past one that is missing", 20, ^BOOL { return isPlaying(stream, 2); }, ^{
+        Expect(@"the next song follows, past one that is missing", 20, ^BOOL { return isPlaying(stream, 2) && [player.quality isEqualToString:@"AAC 128 kbps"]; }, ^{
             [player seekTo:12];
             Expect(@"moving within a stream", 15, ^BOOL { return isPlaying(stream, 13); }, testSaving);
+        });
+    });
+    };
+    NSString *lossless = @"Lossless 16-bit/44.1 kHz";
+    [player playSongs:@[ flac, alac, file ] startingAt:0 shuffled:NO];
+    Expect(@"FLAC plays and is called lossless", 10, ^BOOL { return isPlaying(flac, 0.5) && [player.quality isEqualToString:lossless]; }, ^{
+        [player next];
+        Expect(@"so is Apple Lossless", 10, ^BOOL { return isPlaying(alac, 0.5) && [player.quality isEqualToString:lossless]; }, ^{
+            [player next];
+            Expect(@"AAC is called AAC", 10, ^BOOL { return isPlaying(file, 0.5) && [player.quality hasPrefix:@"AAC "]; }, testStream);
         });
     });
 }

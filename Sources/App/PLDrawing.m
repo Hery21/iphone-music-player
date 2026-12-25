@@ -310,6 +310,7 @@ UIButton *PLIconButton(NSString *icon, CGFloat size, NSString *label, id target,
 @property (nonatomic, strong) UIView *knob;
 @property (nonatomic, strong) UILabel *before;
 @property (nonatomic, strong) UILabel *total;
+@property (nonatomic, strong) UILabel *quality;
 @property (nonatomic) double fraction;
 @end
 
@@ -335,6 +336,11 @@ UIButton *PLIconButton(NSString *icon, CGFloat size, NSString *label, id target,
     _total.textAlignment = NSTextAlignmentRight;
     [self addSubview:_before];
     [self addSubview:_total];
+    _quality = PLLabel(font, palette.dim);
+    _quality.textAlignment = NSTextAlignmentCenter;
+    _quality.adjustsFontSizeToFitWidth = YES;
+    _quality.minimumScaleFactor = 0.7;
+    [self addSubview:_quality];
     self.isAccessibilityElement = YES;
     self.accessibilityLabel = @"Position";
     self.accessibilityTraits = UIAccessibilityTraitAdjustable;
@@ -350,6 +356,9 @@ UIButton *PLIconButton(NSString *icon, CGFloat size, NSString *label, id target,
     self.knob.frame = CGRectMake(MIN(MAX(0, x - 8), width - 16), 7, 16, 16);
     self.before.frame = CGRectMake(0, 24, width / 2, 18);
     self.total.frame = CGRectMake(width / 2, 24, width / 2, 18);
+    // Between the times, whose widths differ, but in the middle.
+    CGFloat times = ceil(MAX([self.before sizeThatFits:CGSizeZero].width, [self.total sizeThatFits:CGSizeZero].width)) + 8;
+    self.quality.frame = CGRectMake(times, 24, MAX(0, width - 2 * times), 18);
 }
 
 - (void)showFraction:(double)fraction {
@@ -363,6 +372,8 @@ UIButton *PLIconButton(NSString *icon, CGFloat size, NSString *label, id target,
 
 - (void)update {
     PLPlayer *player = [PLPlayer shared];
+    self.quality.text = player.quality;
+    self.accessibilityHint = player.quality;
     if (!self.tracking) [self showFraction:player.duration > 0 ? player.position / player.duration : 0];
 }
 
