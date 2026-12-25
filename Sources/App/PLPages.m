@@ -106,6 +106,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
     row.song = songs.firstObject;
     row.colors = PLNumberOfName(title);
     __weak typeof(self) weakSelf = self;
+    row.opens = YES;
     row.action = ^{ [weakSelf.navigator push:page()]; };
     return row;
 }
@@ -116,8 +117,50 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
     row.imageURL = card.imageURL;
     row.colors = PLNumberOfName(card.title);
     __weak typeof(self) weakSelf = self;
+    row.opens = YES;
     row.action = ^{ [weakSelf.navigator push:[weakSelf pageForCard:card]]; };
     return row;
+}
+
+#pragma mark - Menu
+
+- (PLPage *)menuPage {
+    PLPage *page = [[PLPage alloc] init];
+    page.title = @"Deck";
+    page.followsPlayer = YES;
+    __weak typeof(self) weakSelf = self;
+    page.reload = ^(PLPage *page) { page.rows = [weakSelf menuRows]; };
+    page.reload(page);
+    return page;
+}
+
+- (NSArray<PLRow *> *)menuRows {
+    NSMutableArray *rows = [NSMutableArray array];
+    __weak typeof(self) weakSelf = self;
+    void (^add)(NSString *, NSString *, NSInteger, NSInteger) = ^(NSString *title, NSString *icon, NSInteger tab, NSInteger filter) {
+        PLRow *row = [PLRow actionWithTitle:title icon:icon action:^{ [weakSelf.navigator openTab:tab filter:filter]; }];
+        row.opens = YES;
+        [rows addObject:row];
+    };
+    add(@"Playlists", @"lists", 1, -1);
+    add(@"Songs", @"songs", 0, 0);
+    add(@"Albums", @"songs", 0, 1);
+    add(@"Artists", @"person", 0, 2);
+    add(@"Search", @"search", 2, -1);
+    add(@"Settings", @"gear", 3, -1);
+    NSArray<PLSong *> *songs = Store().phoneSongs;
+    if (songs.count) {
+        [rows addObject:[PLRow actionWithTitle:@"Shuffle Songs" icon:@"shuffle" action:^{
+            [Player() playSongs:songs startingAt:arc4random_uniform((uint32_t)songs.count) shuffled:YES];
+            [weakSelf.navigator openPlayer];
+        }]];
+    }
+    if (Player().song) {
+        PLRow *row = [PLRow actionWithTitle:@"Now Playing" icon:@"play" action:^{ [weakSelf.navigator openPlayer]; }];
+        row.opens = YES;
+        [rows addObject:row];
+    }
+    return rows;
 }
 
 #pragma mark - Songs
@@ -499,6 +542,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
 - (PLPage *)queuePage {
     PLPage *page = [[PLPage alloc] init];
     page.title = @"Up next";
+    page.followsPlayer = YES;
     __weak typeof(self) weakSelf = self;
     page.reload = ^(PLPage *page) {
         NSMutableArray *rows = [NSMutableArray array];
@@ -713,7 +757,7 @@ static PLRow *Choice(NSString *title, NSArray<NSString *> *choices, NSInteger ch
 
 - (NSArray<PLRow *> *)settingsRows {
     __weak typeof(self) weakSelf = self;
-    PLRow *look = Choice(@"Player", @[ @"Tape", @"Wheel" ], PLSettings.look, ^(NSInteger choice) { PLSettings.look = choice; });
+    PLRow *look = Choice(@"Player", @[ @"Tape", @"Wheel", @"Classic" ], PLSettings.look, ^(NSInteger choice) { PLSettings.look = choice; });
     look.icon = @"look";
     PLRow *colors = Choice(@"Colours", @[ @"Dark", @"Light" ], PLSettings.isLight, ^(NSInteger choice) { PLSettings.isLight = choice == 1; });
     PLRow *similar = Choice(@"After the last song", @[ @"Similar songs", @"Stop" ], !Player().keepsPlaying, ^(NSInteger choice) {
@@ -831,7 +875,7 @@ static PLRow *Choice(NSString *title, NSArray<NSString *> *choices, NSInteger ch
         [PLRow noteWithText:@"Your songs come from the Music app. You can also open sound files with this app, or copy them over USB."],
         [PLRow noteWithText:@"Search finds songs on this phone and on YouTube Music. A tick means that the song is on the phone and plays without the internet."],
         [PLRow noteWithText:@"Paste a YouTube link into Search to open it."],
-        [PLRow noteWithText:@"Wheel: turn to move, press the middle to choose, press Menu to go back. While a song plays, turning changes the volume, and the middle shows the lyrics."],
+        [PLRow noteWithText:@"Wheel and Classic: turn to move, press the middle to choose, press Menu to go back. While a song plays, turning changes the volume, and the middle shows the lyrics."],
         [PLRow noteWithText:@"Lyrics come from the song itself or from lrclib.net, and stay on the phone. Tap a line to go there."],
     ];
     return page;

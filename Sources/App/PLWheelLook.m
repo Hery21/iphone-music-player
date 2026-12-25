@@ -1,6 +1,4 @@
-#import "PLWheelLook.h"
-
-#import <MediaPlayer/MediaPlayer.h>
+#import "PLWheelLookSubclass.h"
 
 #import "PLMotion.h"
 #import "PLPictures.h"
@@ -10,22 +8,11 @@
 
 static const CGFloat StatusBar = 20, WheelSize = 206, Frame = 2, StripHeight = 30;
 
-static UIFont *NoteFont(void) {
-    return PLWheelFont(15, PLWeightMedium);
+static UIFont *NoteFont(PLPalette *palette) {
+    return [palette fontOfSize:15 weight:PLWeightMedium];
 }
 
 #pragma mark - The wheel
-
-typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNext, PLWheelPlay, PLWheelCentre };
-
-@interface PLWheelView : UIView
-- (instancetype)initWithPalette:(PLPalette *)palette;
-@property (nonatomic, copy) void (^onTurn)(NSInteger steps);
-@property (nonatomic, copy) void (^onPress)(PLWheelKey key);
-/// Returns whether holding this key does anything. If not, it counts as pressed when the finger is lifted.
-@property (nonatomic, copy) BOOL (^onHold)(PLWheelKey key);
-@property (nonatomic) BOOL showsPause;
-@end
 
 @implementation PLWheelView {
     PLPalette *_palette;
@@ -37,7 +24,7 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     NSTimeInterval _time;
     double _turned;
     PLWheelKey _key;
-    BOOL _isTurning, _wasHeld;
+    BOOL _isTurning, _wasHeld, _isClassic;
 }
 
 - (instancetype)initWithPalette:(PLPalette *)palette {
@@ -45,31 +32,35 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     _palette = palette;
     _motion = [[PLWheelMotion alloc] init];
     self.backgroundColor = palette.key;
-    self.tintColor = palette.isLight ? PLHex(0x1b3f9e) : [UIColor whiteColor];
+    self.tintColor = palette.wheelInk;
     _glow = [[UIView alloc] init];
     _glow.backgroundColor = [self.tintColor colorWithAlphaComponent:0.14];
     _glow.layer.cornerRadius = 30;
     _glow.hidden = YES;
     [self addSubview:_glow];
-    _menu = PLLabel(PLWheelFont(15, PLWeightBold), self.tintColor);
+    _menu = PLLabel([palette fontOfSize:15 weight:PLWeightBold], self.tintColor);
     _menu.text = @"Menu";
     _menu.textAlignment = NSTextAlignmentCenter;
     [self addSubview:_menu];
     NSMutableArray *icons = [NSMutableArray array];
-    for (NSString *name in @[ @"previous", @"next", @"play" ]) {
+    // Classic has the signs that small players had, and one for both play and pause.
+    _isClassic = palette.selection != nil;
+    if (_isClassic) _menu.text = @"MENU";
+    for (NSString *name in _isClassic ? @[ @"skipBack", @"skipForward", @"playPause" ] : @[ @"previous", @"next", @"play" ]) {
         UIImageView *icon = [[UIImageView alloc] initWithImage:PLIcon(name, 22)];
         [self addSubview:icon];
         [icons addObject:icon];
     }
     _icons = icons;
     _hub = [[UIView alloc] init];
-    _hub.backgroundColor = palette.accent;
+    _hub.backgroundColor = palette.hub;
     [self addSubview:_hub];
     return self;
 }
 
 - (void)setShowsPause:(BOOL)showsPause {
     _showsPause = showsPause;
+    if (_isClassic) return;
     _icons[2].image = PLIcon(showsPause ? @"pause" : @"play", 22);
 }
 
@@ -201,7 +192,7 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
 @implementation PLWheelCell {
     __weak PLWheelLook *_look;
     PLRow *_row;
-    UIImageView *_picture, *_playing;
+    UIImageView *_picture, *_playing, *_behind, *_arrow;
     UILabel *_title, *_detail, *_value;
     UIButton *_button;
 }
@@ -209,16 +200,18 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
     self = [super initWithStyle:style reuseIdentifier:identifier];
     self.selectionStyle = UITableViewCellSelectionStyleNone;
+    _behind = [[UIImageView alloc] init];
+    _arrow = [[UIImageView alloc] initWithImage:PLIcon(@"forward", 18)];
     _picture = [[UIImageView alloc] init];
     _picture.clipsToBounds = YES;
     _playing = [[UIImageView alloc] initWithImage:PLIcon(@"play", 12)];
-    _title = PLLabel(PLWheelFont(16, PLWeightSemiBold), nil);
-    _detail = PLLabel(PLWheelFont(13, PLWeightMedium), nil);
-    _value = PLLabel(PLWheelFont(13, PLWeightMedium), nil);
+    _title = [[UILabel alloc] init];
+    _detail = [[UILabel alloc] init];
+    _value = [[UILabel alloc] init];
     _value.textAlignment = NSTextAlignmentRight;
     _button = [UIButton buttonWithType:UIButtonTypeCustom];
     [_button addTarget:self action:@selector(buttonWasPressed) forControlEvents:UIControlEventTouchUpInside];
-    for (UIView *view in @[ _picture, _playing, _title, _detail, _value, _button ]) [self.contentView addSubview:view];
+    for (UIView *view in @[ _behind, _arrow, _picture, _playing, _title, _detail, _value, _button ]) [self.contentView addSubview:view];
     return self;
 }
 
@@ -237,7 +230,11 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     // A note cannot be chosen, but the wheel must show where it is.
     BOOL isFilled = self.isPicked && !isNote;
     UIColor *ink = isFilled ? palette.accentInk : palette.ink, *dim = isFilled ? palette.accentInk : palette.dim;
-    self.backgroundColor = isFilled ? palette.accent : [UIColor clearColor];
+    self.backgroundColor = isFilled && !palette.selection ? palette.accent : [UIColor clearColor];
+    _behind.image = palette.selection;
+    _behind.hidden = !isFilled || !palette.selection;
+    _arrow.hidden = _behind.hidden || !_row.opens || _value.text.length;
+    _arrow.tintColor = ink;
     _title.textColor = isNote && !self.isPicked ? palette.dim : ink;
     _detail.textColor = dim;
     _value.textColor = _row.kind == PLRowChoice || _row.kind == PLRowAction ? ink : dim;
@@ -249,17 +246,19 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     _row = row;
     _look = look;
     BOOL isNote = row.kind == PLRowNote, isList = row.kind == PLRowList;
+    PLPalette *palette = look.palette;
+    _detail.font = [palette fontOfSize:13 weight:PLWeightMedium];
     _title.text = row.title;
     _title.numberOfLines = isNote ? 0 : 1;
-    _title.font = isNote ? NoteFont() : PLWheelFont(16, PLWeightSemiBold);
+    _title.font = isNote ? NoteFont(palette) : [palette fontOfSize:16 weight:PLWeightSemiBold];
     _detail.text = row.kind == PLRowSong ? row.detail ?: @"Unknown artist" : isList ? row.detail : nil;
     _value.text = isList ? nil : row.value;
-    _value.font = row.kind == PLRowSong ? PLWheelFont(13, PLWeightMedium) : PLWheelFont(15, PLWeightSemiBold);
+    _value.font = row.kind == PLRowSong ? [palette fontOfSize:13 weight:PLWeightMedium] : [palette fontOfSize:15 weight:PLWeightSemiBold];
     _button.hidden = !row.buttonIcon;
     _button.userInteractionEnabled = row.buttonAction != nil;
     _button.accessibilityLabel = row.buttonLabel;
     [_button setImage:row.buttonIcon ? PLIcon(row.buttonIcon, 18) : nil forState:UIControlStateNormal];
-    _picture.hidden = !isList && row.kind != PLRowAction;
+    _picture.hidden = !isList && !(row.kind == PLRowAction && look.showsIcons);
     _picture.contentMode = isList ? UIViewContentModeScaleAspectFill : UIViewContentModeCenter;
     if (row.kind == PLRowAction) _picture.image = PLIcon(row.icon, 20);
     if (isList) {
@@ -283,6 +282,9 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = self.contentView.bounds.size.width, height = self.contentView.bounds.size.height, left = 12, right = width - 12;
+    _behind.frame = self.contentView.bounds;
+    _arrow.frame = CGRectMake(width - 24, (height - 18) / 2, 18, 18);
+    if (_look.palette.selection && _row.opens && !_value.text.length) right -= 16;
     if (_row.kind == PLRowNote) {
         _playing.hidden = YES;
         _title.frame = CGRectMake(12, 0, width - 24, height);
@@ -303,9 +305,10 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
         right -= 18;
     }
     if (_row.kind == PLRowList) {
-        _picture.frame = CGRectMake(12, (height - 44) / 2, 44, 44);
-        left = 68;
-    } else if (_row.kind == PLRowAction) {
+        CGFloat size = MIN(44, height - 8);
+        _picture.frame = CGRectMake(12, (height - size) / 2, size, size);
+        left = 24 + size;
+    } else if (!_picture.hidden) {
         _picture.frame = CGRectMake(12, 0, 22, height);
         left = 44;
     }
@@ -317,41 +320,6 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
 @end
 
 #pragma mark - The look
-
-@interface PLWheelLook ()
-@property (nonatomic, strong) UIView *display;
-@property (nonatomic, strong) PLWheelView *wheel;
-
-@property (nonatomic, strong) UIView *list;
-@property (nonatomic, strong) UIView *tabs;
-@property (nonatomic, copy) NSArray<UIButton *> *tabButtons;
-@property (nonatomic, strong) UIView *header;
-@property (nonatomic, strong) UIButton *headerBack;
-@property (nonatomic, strong) UIImageView *headerCover;
-@property (nonatomic, strong) UILabel *headerTitle;
-@property (nonatomic, strong) UILabel *headerDetail;
-@property (nonatomic, strong) UIButton *headerShuffle;
-@property (nonatomic, strong) UIView *headerLine;
-@property (nonatomic, strong) UIView *searchBox;
-@property (nonatomic, strong) PLFilterBar *filters;
-@property (nonatomic, strong) UIButton *strip;
-
-@property (nonatomic, strong) UIView *playing;
-@property (nonatomic, strong) UIImageView *cover;
-@property (nonatomic, strong) UILabel *songTitle;
-@property (nonatomic, strong) UILabel *songArtist;
-@property (nonatomic, strong) UILabel *songAlbum;
-@property (nonatomic, strong) PLSeekBar *seekBar;
-@property (nonatomic, copy) NSArray<UIButton *> *playingKeys;
-
-@property (nonatomic, strong) UIView *words;
-@property (nonatomic, strong) UILabel *wordsTitle;
-@property (nonatomic, strong) UIButton *wordsClose;
-@property (nonatomic, strong) PLLyricsView *lyricsView;
-
-/// The only way for an app to change the phone's volume is iOS's own slider.
-@property (nonatomic, strong) MPVolumeView *volumeView;
-@end
 
 @implementation PLWheelLook
 
@@ -381,7 +349,7 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
 }
 
 - (UILabel *)labelIn:(UIView *)view size:(CGFloat)size weight:(PLWeight)weight color:(UIColor *)color {
-    UILabel *label = PLLabel(PLWheelFont(size, weight), color);
+    UILabel *label = PLLabel([self.palette fontOfSize:size weight:weight], color);
     [view addSubview:label];
     return label;
 }
@@ -434,7 +402,7 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     lens.tintColor = palette.ink;
     lens.frame = CGRectMake(12, 11, 18, 18);
     [self.searchBox addSubview:lens];
-    self.searchField.font = PLWheelFont(16, PLWeightSemiBold);
+    self.searchField.font = [palette fontOfSize:16 weight:PLWeightSemiBold];
     self.searchField.textColor = self.searchField.tintColor = palette.ink;
     self.searchField.keyboardAppearance = palette.isLight ? UIKeyboardAppearanceLight : UIKeyboardAppearanceDark;
     self.searchField.attributedPlaceholder =
@@ -449,7 +417,7 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     self.strip = [UIButton buttonWithType:UIButtonTypeCustom];
     self.strip.backgroundColor = palette.line;
     self.strip.tintColor = palette.ink;
-    self.strip.titleLabel.font = PLWheelFont(13, PLWeightSemiBold);
+    self.strip.titleLabel.font = [palette fontOfSize:13 weight:PLWeightSemiBold];
     self.strip.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     self.strip.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     self.strip.contentEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 18);
@@ -474,7 +442,7 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     self.songArtist.numberOfLines = 2;
     self.songAlbum = [self labelIn:view size:13 weight:PLWeightMedium color:palette.dim];
     self.songAlbum.numberOfLines = 2;
-    self.seekBar = [[PLSeekBar alloc] initWithPalette:palette font:PLWheelFont(13, PLWeightMedium)];
+    self.seekBar = [[PLSeekBar alloc] initWithPalette:palette font:[palette fontOfSize:13 weight:PLWeightMedium]];
     [view addSubview:self.seekBar];
     PLPlayer *player = [PLPlayer shared];
     self.playingKeys = @[
@@ -500,13 +468,29 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     [view addSubview:self.lyricsView];
 }
 
-- (void)viewDidLayoutSubviews {
-    [super viewDidLayoutSubviews];
+- (void)placeParts {
     CGSize size = self.view.bounds.size;
     CGFloat wheel = MIN(WheelSize + MAX(0, size.height - 568) / 3, size.width - 60);
     self.wheel.frame = CGRectMake((size.width - wheel) / 2, size.height - wheel - 9, wheel, wheel);
     self.display.frame = CGRectMake(10, StatusBar + 2, size.width - 20, size.height - wheel - 18 - StatusBar - 2);
-    CGRect inside = CGRectInset(self.display.bounds, Frame, Frame);
+}
+
+- (CGRect)contentRect {
+    return CGRectInset(self.display.bounds, Frame, Frame);
+}
+
+- (BOOL)showsIcons {
+    return YES;
+}
+
+- (void)leaveTab {
+    [self.host selectTab:(self.host.tab + 1) % 4];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    [self placeParts];
+    CGRect inside = [self contentRect];
     self.list.frame = self.playing.frame = self.words.frame = inside;
     [self layoutPage];
 
@@ -610,7 +594,7 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     }
     self.headerTitle.text = page.title;
     self.headerDetail.text = page.detail;
-    if (page.filters) [self.filters showPage:page palette:self.palette font:PLWheelFont(13, PLWeightSemiBold) height:30 corner:15];
+    if (page.filters) [self.filters showPage:page palette:self.palette font:[self.palette fontOfSize:13 weight:PLWeightSemiBold] height:30 corner:15];
     if (page.kind == PLPageOpen) {
         self.headerCover.image = PLSunset(page.colors, 52);
         __weak typeof(self) weakSelf = self;
@@ -657,7 +641,7 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
     if (row.kind != PLRowNote) return 48;
     CGRect rect = [row.title boundingRectWithSize:CGSizeMake(self.list.bounds.size.width - 24, CGFLOAT_MAX)
                                           options:NSStringDrawingUsesLineFragmentOrigin
-                                       attributes:@{ NSFontAttributeName : NoteFont() }
+                                       attributes:@{ NSFontAttributeName : NoteFont(self.palette) }
                                           context:nil];
     return ceil(rect.size.height) + 18;
 }
@@ -714,8 +698,7 @@ typedef NS_ENUM(NSInteger, PLWheelKey) { PLWheelMenu, PLWheelPrevious, PLWheelNe
             } else if (self.host.canGoBack) {
                 [self.host goBack];
             } else {
-                // On the first page of a tab, it goes through the tabs.
-                [self.host selectTab:(self.host.tab + 1) % 4];
+                [self leaveTab];
             }
             break;
         case PLWheelPrevious: [player previous]; break;

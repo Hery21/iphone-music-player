@@ -6,7 +6,7 @@
 |---|---|
 | Tests on Linux | The core: queue, library, sorting, lyrics, pages of YouTube Music, writing saved songs |
 | Real replies, from the cloud | Search, albums, artists, charts and radio are read correctly |
-| Apple's simulator (a newer iOS, not 12) | All screens in both looks; playing files and an HLS stream made like YouTube's, moving within them, saving, skipping what is missing |
+| Apple's simulator (a newer iOS, not 12) | All screens in every look; playing files and an HLS stream made like YouTube's, moving within them, saving, skipping what is missing |
 | **Nowhere yet** | Installing on iOS 12; the Music app's songs; **any sound from YouTube**; lyrics from LRCLib; lock screen, calls, headphones; touching the wheel; speed on the A7 |
 
 ## Install, from the Ubuntu PC
@@ -14,7 +14,7 @@
 xtool must be logged in with your Apple ID, as for Vidya. Connect only the iPhone 5s, unlock it, and trust the PC.
 
 ```bash
-xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.2.0.ipa
+xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.3.0.ipa
 ```
 
 Then on the phone: Settings, General, Device Management (or Profiles), your Apple ID, Trust.
@@ -30,7 +30,7 @@ To build it yourself: `install-sdk iPhoneOS12.4` once (in `~/theos/bin`), then `
 - Hold a song for more: play it next, add it to a playlist, save it.
 - Search finds songs on the phone and on YouTube Music. A tick means it is on the phone.
 - Paste a YouTube link into Search to open it.
-- Settings changes between Tape and Wheel, and between dark and light.
+- Settings changes between Tape, Wheel and Classic, and between dark and light.
 - Wheel: turn to move, the middle chooses, holding it shows more, Menu goes back and on a tab's first page to the next tab.
   Holding play shows the song. While a song plays, turning changes the volume, and the middle shows the lyrics.
 
@@ -72,6 +72,7 @@ Then Settings, App opens until, Send the report. It says how each song played. R
 
 - ☐ Tape: the reels turn without stutter and fill as the song goes on; keys go down
 - ☐ Wheel: turning is precise when slow and quick when fast; pressing a key does not turn; usable with one thumb
+- ☐ Classic: the menu, going back with MENU, and the cover moving beside the menu
 - ☐ Changing the look while a song plays does not interrupt it
 - ☐ Lyrics follow the song; tapping a line goes there
 - ☐ Long lists scroll smoothly; the letters at the side work

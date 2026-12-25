@@ -35,6 +35,9 @@ typedef NS_ENUM(NSInteger, PLRowKind) {
 @property (nonatomic) NSInteger choice;
 @property (nonatomic, copy) void (^choose)(NSInteger choice);
 
+/// Leads to another page.
+@property (nonatomic) BOOL opens;
+
 /// Nil for rows that do nothing.
 @property (nonatomic, copy) void (^action)(void);
 /// When the row is held.
@@ -91,6 +94,9 @@ extern NSNotificationName const PLPageDidChange;
 @property (nonatomic, copy) void (^reload)(PLPage *page);
 /// Called when the end of the list is in sight.
 @property (nonatomic, copy) void (^loadMore)(PLPage *page);
+
+/// Changes with the song that plays.
+@property (nonatomic) BOOL followsPlayer;
 
 /// Where the user is on the page, so that it stays when the look changes or when coming back.
 @property (nonatomic) CGFloat scrollFraction;

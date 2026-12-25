@@ -15,8 +15,9 @@ working on the phone. Then
 
 Rules, the same as in OldTube (`yt-old-idevice`):
 
-- Two looks, Tape and Wheel, draw the same `PLPage`s. What a page has and does goes into `PLPages`, never into a look. A
-  feature is done when it works in both.
+- Three looks, Tape, Wheel and Classic, draw the same `PLPage`s. What a page has and does goes into `PLPages`, never into a look. A
+  feature is done when it works in all three. Classic is a
+  subclass of Wheel: `PLWheelLookSubclass.h` has what they share.
 - Logic goes in `Sources/Core`: Foundation only, tested first, and without ARC, blocks, `array[i]`, `dict[key]`, `@YES` or
   `@(n)`, because the tests run on GNUstep. `Sources/App` stays thin.
 - Say "built and tested" or "seen working on the phone", never one for the other.

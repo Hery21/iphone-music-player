@@ -66,7 +66,7 @@ Portrait, 320 x 568 points, main controls within reach of a thumb.
 Navigation has icons with words. Dark and light, chosen in the app, as iOS 12 has no dark mode. The user misses exactly
 these in Apple's Music app: dark mode, icons and lyrics.
 
-### Two looks
+### The looks
 
 The user chose a retro device, and of three concepts **both Tape and Wheel** (2026-12-24; Disc is dropped). Settings changes
 between them, and between dark and light, at once and without interrupting the song.
@@ -79,6 +79,10 @@ between them, and between dark and light, at once and without interrupting the s
 | Lyrics | Lined paper | The player's screen |
 | Input | Touch | The wheel moves the selection, the centre picks, Menu goes back; touching the list works too |
 | Fonts | Barlow Condensed, Patrick Hand | Archivo |
+
+**Classic** was added on 2026-12-25, after a picture the user sent of the app iRetro: a graphite body with a black wheel, or a
+white one, a blue selection, and a menu instead of tabs, with a slowly moving cover beside it. It shares the wheel, rows and
+screens with Wheel. Everything is drawn by us; nothing of iRetro's or Apple's is in it.
 
 How it stays one app:
 
@@ -123,6 +127,7 @@ How it stays one app:
 - [x] `PLPage`, and the change between looks while a song plays
 - [x] Tape: all screens, dark and light
 - [x] Wheel: all screens, dark and light; the wheel with acceleration for long lists
+- [x] Classic: all screens, dark and light
 - [x] App icon
 - [ ] **(phone)** Reels and wheel move smoothly on the A7; the wheel is comfortable with one thumb
 

@@ -221,7 +221,7 @@ NSString *const PLTabIcons[4] = { @"songs", @"lists", @"search", @"gear" };
         UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
         button.tag = (NSInteger)i;
         button.titleLabel.font = font;
-        button.backgroundColor = isOn ? palette.accent : palette.key;
+        button.backgroundColor = isOn ? palette.accent : palette.chip;
         button.layer.cornerRadius = corner;
         [button setTitle:page.filters[i] forState:UIControlStateNormal];
         [button setTitleColor:isOn ? palette.accentInk : palette.ink forState:UIControlStateNormal];

@@ -6,6 +6,7 @@
 #import "PLSettings.h"
 #import "PLSong.h"
 #import "PLStore.h"
+#import "PLClassicLook.h"
 #import "PLTapeLook.h"
 #import "PLWheelLook.h"
 
@@ -23,6 +24,9 @@
 @property (nonatomic) BOOL needsReload;
 @end
 
+/// The place of the menu's pages, after those of the tabs.
+static const NSInteger MenuTab = 4;
+
 @implementation PLRootViewController
 @synthesize screen = _screen;
 
@@ -32,7 +36,8 @@
     self.lyrics = @[];
     self.stacks = @[
         [NSMutableArray arrayWithObject:[self.pages songsPage]], [NSMutableArray arrayWithObject:[self.pages playlistsPage]],
-        [NSMutableArray arrayWithObject:[self.pages searchPage]], [NSMutableArray arrayWithObject:[self.pages settingsPage]]
+        [NSMutableArray arrayWithObject:[self.pages searchPage]], [NSMutableArray arrayWithObject:[self.pages settingsPage]],
+        [NSMutableArray arrayWithObject:[self.pages menuPage]]
     ];
     self.message = [[UILabel alloc] init];
     self.message.textAlignment = NSTextAlignmentCenter;
@@ -41,6 +46,7 @@
     self.message.clipsToBounds = YES;
     self.message.alpha = 0;
     [self.view addSubview:self.message];
+    if (PLSettings.look == PLLookClassic) self.tab = MenuTab;
     [self makeLook];
 
     NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
@@ -69,9 +75,24 @@
     [self.look.view removeFromSuperview];
     [self.look removeFromParentViewController];
 
-    BOOL isTape = PLSettings.look == PLLookTape, isLight = PLSettings.isLight;
-    PLPalette *palette = isTape ? [PLPalette tape:isLight] : [PLPalette wheel:isLight];
-    self.look = isTape ? [[PLTapeLook alloc] initWithHost:self palette:palette] : [[PLWheelLook alloc] initWithHost:self palette:palette];
+    BOOL isLight = PLSettings.isLight;
+    PLPalette *palette = nil;
+    switch (PLSettings.look) {
+        case PLLookTape:
+            palette = [PLPalette tape:isLight];
+            self.look = [[PLTapeLook alloc] initWithHost:self palette:palette];
+            break;
+        case PLLookWheel:
+            palette = [PLPalette wheel:isLight];
+            self.look = [[PLWheelLook alloc] initWithHost:self palette:palette];
+            break;
+        case PLLookClassic:
+            palette = [PLPalette classic:isLight];
+            self.look = [[PLClassicLook alloc] initWithHost:self palette:palette];
+            break;
+    }
+    // Only Classic can show the menu.
+    if (self.isAtMenu && PLSettings.look != PLLookClassic) self.tab = 0;
     [self addChildViewController:self.look];
     self.look.view.frame = self.view.bounds;
     [self.view insertSubview:self.look.view belowSubview:self.message];
@@ -86,7 +107,7 @@
 
     self.message.backgroundColor = palette.accent;
     self.message.textColor = palette.accentInk;
-    self.message.font = isTape ? PLTapeFont(18, PLWeightSemiBold) : PLWheelFont(15, PLWeightSemiBold);
+    self.message.font = [palette fontOfSize:PLSettings.look == PLLookTape ? 18 : 15 weight:PLWeightSemiBold];
     self.view.window.backgroundColor = palette.background;
     [self setNeedsStatusBarAppearanceUpdate];
 }
@@ -113,6 +134,34 @@
     self.tab = tab;
     [self reloadPage];
     [self.look showPageFrom:0];
+}
+
+- (BOOL)isAtMenu {
+    return self.tab == MenuTab;
+}
+
+- (void)openMenu {
+    self.tab = MenuTab;
+    [self reloadPage];
+    [self.look showPageFrom:-1];
+}
+
+- (void)openTab:(NSInteger)tab filter:(NSInteger)filter {
+    [self.look keepPlace];
+    NSMutableArray<PLPage *> *stack = self.stacks[(NSUInteger)tab];
+    if (stack.count > 1) [stack removeObjectsInRange:NSMakeRange(1, stack.count - 1)];
+    self.tab = tab;
+    PLPage *page = self.page;
+    if (filter >= 0 && filter != page.filter) {
+        page.changeFilter(filter);
+    } else {
+        [self reloadPage];
+    }
+    [self.look showPageFrom:1];
+}
+
+- (void)openPlayer {
+    self.screen = PLScreenNowPlaying;
 }
 
 - (void)push:(PLPage *)page {
@@ -166,8 +215,7 @@
 - (void)playerDidChange {
     if (![PLPlayer shared].song) self.screen = PLScreenPage;
     if (self.screen != PLScreenPage) [self loadLyrics];
-    // The list of what comes next changes with every song.
-    if ([self.page.title isEqualToString:@"Up next"]) {
+    if (self.page.followsPlayer) {
         [self reloadPage];
         [self.look pageDidChange];
     }

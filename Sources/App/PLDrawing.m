@@ -9,7 +9,27 @@ UIColor *PLHex(uint32_t rgb) {
     return [UIColor colorWithRed:(rgb >> 16) / 255.0 green:(rgb >> 8 & 255) / 255.0 blue:(rgb & 255) / 255.0 alpha:1];
 }
 
+/// From top to bottom, to be stretched sideways.
+static UIImage *PLGradient(NSArray<UIColor *> *colors, CGFloat height);
+
+@interface PLPalette ()
+/// Nil for the phone's own typeface.
+@property (nonatomic, copy) NSString *family;
+@end
+
+static UIFont *Font(NSString *family, CGFloat size, PLWeight weight) {
+    static NSString *const names[] = { @"Medium", @"SemiBold", @"Bold" };
+    static const NSInteger systemWeights = 3;
+    UIFont *font = family ? [UIFont fontWithName:[NSString stringWithFormat:@"%@-%@", family, names[weight % systemWeights]] size:size] : nil;
+    UIFontWeight weights[] = { UIFontWeightMedium, UIFontWeightSemibold, UIFontWeightBold };
+    return font ?: [UIFont systemFontOfSize:size weight:weights[weight % systemWeights]];
+}
+
 @implementation PLPalette
+
+- (UIFont *)fontOfSize:(CGFloat)size weight:(PLWeight)weight {
+    return Font(self.family, size, weight);
+}
 
 + (PLPalette *)tape:(BOOL)isLight {
     PLPalette *palette = [[PLPalette alloc] init];
@@ -24,6 +44,8 @@ UIColor *PLHex(uint32_t rgb) {
     palette.edge = PLHex(isLight ? 0xb5b8cf : 0x110f1b);
     palette.paper = PLHex(isLight ? 0xffffff : 0x2a2540);
     palette.marker = PLHex(isLight ? 0xffe0a3 : 0x6b3550);
+    palette.chip = palette.key;
+    palette.family = @"BarlowCondensed";
     return palette;
 }
 
@@ -40,22 +62,37 @@ UIColor *PLHex(uint32_t rgb) {
     palette.edge = PLHex(isLight ? 0xb9caec : 0x0a122b);
     palette.paper = PLHex(isLight ? 0xe9f1fe : 0x0d1836);
     palette.marker = [UIColor clearColor];
+    palette.wheelInk = isLight ? PLHex(0x1b3f9e) : [UIColor whiteColor];
+    palette.hub = palette.accent;
+    palette.chip = palette.key;
+    palette.family = @"Archivo";
+    return palette;
+}
+
++ (PLPalette *)classic:(BOOL)isLight {
+    PLPalette *palette = [[PLPalette alloc] init];
+    palette.isLight = isLight;
+    palette.background = PLHex(isLight ? 0xc9cbd0 : 0x000000);
+    palette.ink = PLHex(isLight ? 0x000000 : 0xffffff);
+    palette.dim = PLHex(isLight ? 0x5c5c61 : 0xa5a5ab);
+    palette.line = PLHex(isLight ? 0xd8dade : 0x36363a);
+    palette.accent = PLHex(isLight ? 0x1f62c4 : 0x4a90e2);
+    palette.accentInk = [UIColor whiteColor];
+    palette.key = PLHex(isLight ? 0xe1e3e7 : 0x000000);
+    palette.edge = PLHex(0x000000);
+    palette.paper = PLHex(isLight ? 0xffffff : 0x000000);
+    palette.marker = [UIColor clearColor];
+    palette.wheelInk = PLHex(isLight ? 0x65676d : 0xc9c9cd);
+    palette.hub = PLHex(isLight ? 0xf6f6f8 : 0x2c2c2e);
+    palette.chip = palette.line;
+    palette.selection = PLGradient(@[ PLHex(0x5fcdf5), PLHex(0x2f74cc), PLHex(0x2a66bd) ], 40);
     return palette;
 }
 
 @end
 
-static UIFont *Font(NSString *family, CGFloat size, PLWeight weight) {
-    NSString *name = [@[ @"Medium", @"SemiBold", @"Bold" ] objectAtIndex:weight];
-    return [UIFont fontWithName:[NSString stringWithFormat:@"%@-%@", family, name] size:size] ?: [UIFont boldSystemFontOfSize:size];
-}
-
 UIFont *PLTapeFont(CGFloat size, PLWeight weight) {
     return Font(@"BarlowCondensed", size, weight);
-}
-
-UIFont *PLWheelFont(CGFloat size, PLWeight weight) {
-    return Font(@"Archivo", size, weight);
 }
 
 UIFont *PLHandFont(CGFloat size) {
@@ -82,6 +119,10 @@ static NSDictionary<NSString *, NSString *> *IconPaths(void) {
             @"play" : @"F M 7 4 L 20 12 L 7 20 Z",
             @"previous" : @"F M 20 5 L 10 12 L 20 19 Z M 4 5 L 7 5 L 7 19 L 4 19 Z",
             @"next" : @"F M 4 5 L 14 12 L 4 19 Z M 17 5 L 20 5 L 20 19 L 17 19 Z",
+            @"skipBack" : @"F M 2 6 L 4.5 6 L 4.5 18 L 2 18 Z M 13 6 L 5 12 L 13 18 Z M 22 6 L 14 12 L 22 18 Z",
+            @"skipForward" : @"F M 22 6 L 19.5 6 L 19.5 18 L 22 18 Z M 11 6 L 19 12 L 11 18 Z M 2 6 L 10 12 L 2 18 Z",
+            @"playPause" : @"F M 2 6 L 11 12 L 2 18 Z M 13.5 6 L 16.5 6 L 16.5 18 L 13.5 18 Z M 19 6 L 22 6 L 22 18 L 19 18 Z",
+            @"forward" : @"M 9 5 L 16 12 L 9 19",
             @"shuffle" : @"M 3 6 L 7 6 L 17 18 L 21 18 M 3 18 L 7 18 L 10 14.4 M 14 9.6 L 17 6 L 21 6 M 18 3 L 21 6 L 18 9 M 18 15 L 21 18 L 18 21",
             @"repeat" : repeat,
             @"repeatOne" : [repeat stringByAppendingString:@" M 10.8 10.4 L 12.4 9.6 L 12.4 14.4"],
@@ -153,6 +194,16 @@ static UIImage *Draw(CGSize size, BOOL opaque, void (^draw)(CGContextRef context
     UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
     return image;
+}
+
+static UIImage *PLGradient(NSArray<UIColor *> *colors, CGFloat height) {
+    UIImage *image = Draw(CGSizeMake(4, height), YES, ^(CGContextRef context) {
+        NSArray *parts = [colors valueForKey:@"CGColor"];
+        CGGradientRef gradient = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)parts, NULL);
+        CGContextDrawLinearGradient(context, gradient, CGPointZero, CGPointMake(0, height), 0);
+        CGGradientRelease(gradient);
+    });
+    return [image resizableImageWithCapInsets:UIEdgeInsetsZero resizingMode:UIImageResizingModeStretch];
 }
 
 UIImage *PLIcon(NSString *name, CGFloat size) {
@@ -528,6 +579,34 @@ static const CGFloat HubRadius = 17, FullRadius = 46;
 
 @end
 
+#pragma mark - Battery
+
+@implementation PLBatteryView
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    self.opaque = NO;
+    self.isAccessibilityElement = NO;
+    [UIDevice currentDevice].batteryMonitoringEnabled = YES;
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:self selector:@selector(setNeedsDisplay) name:UIDeviceBatteryLevelDidChangeNotification object:nil];
+    [center addObserver:self selector:@selector(setNeedsDisplay) name:UIDeviceBatteryStateDidChangeNotification object:nil];
+    return self;
+}
+
+- (void)drawRect:(CGRect)rect {
+    // -1 if iOS does not say, as in the simulator.
+    float level = [UIDevice currentDevice].batteryLevel;
+    CGFloat width = self.bounds.size.width - 3, height = self.bounds.size.height;
+    [self.tintColor set];
+    UIRectFrame(CGRectMake(0, 0, width, height));
+    UIRectFill(CGRectMake(width, height / 4, 2, height / 2));
+    [PLHex(level >= 0 && level <= 0.2 ? 0xe5484d : 0x4cc25a) setFill];
+    UIRectFill(CGRectMake(1.5, 1.5, (width - 3) * (level < 0 ? 1 : level), height - 3));
+}
+
+@end
+
 #pragma mark - Lyrics
 
 @interface PLLyricsView () <UITableViewDataSource, UITableViewDelegate>
@@ -649,7 +728,7 @@ static const CGFloat RuledLine = 34;
     CGFloat lineHeight = self.onPaper ? RuledLine : 24;
     style.minimumLineHeight = style.maximumLineHeight = lineHeight;
     // The current line differs in colour only: another size would move everything below it.
-    UIFont *font = self.onPaper ? PLHandFont(23) : PLWheelFont(18, PLWeightSemiBold);
+    UIFont *font = self.onPaper ? PLHandFont(23) : [self.palette fontOfSize:18 weight:PLWeightSemiBold];
     label.attributedText = [[NSAttributedString alloc] initWithString:text.length ? text : @"\u266a"
                                                            attributes:@{
                                                                NSFontAttributeName : font,

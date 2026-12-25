@@ -1,6 +1,6 @@
 #import <Foundation/Foundation.h>
 
-typedef NS_ENUM(NSInteger, PLLookKind) { PLLookTape, PLLookWheel };
+typedef NS_ENUM(NSInteger, PLLookKind) { PLLookTape, PLLookWheel, PLLookClassic };
 
 /// Sent when the look or its colours changed.
 extern NSNotificationName const PLLookDidChange;

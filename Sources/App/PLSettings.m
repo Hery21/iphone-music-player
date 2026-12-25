@@ -11,7 +11,8 @@ static NSUserDefaults *Defaults(void) {
 @implementation PLSettings
 
 + (PLLookKind)look {
-    return [Defaults() integerForKey:LookKey] == PLLookWheel ? PLLookWheel : PLLookTape;
+    NSInteger look = [Defaults() integerForKey:LookKey];
+    return look >= PLLookTape && look <= PLLookClassic ? look : PLLookTape;
 }
 
 + (void)setLook:(PLLookKind)look {

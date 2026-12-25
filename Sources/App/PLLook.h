@@ -17,6 +17,9 @@ typedef NS_ENUM(NSInteger, PLScreen) { PLScreenPage, PLScreenNowPlaying, PLScree
 @property (nonatomic, readonly) NSString *lyricsNote;
 - (void)selectTab:(NSInteger)tab;
 - (void)goBack;
+/// The page that leads to all tabs, for a look that has none.
+- (void)openMenu;
+@property (nonatomic, readonly) BOOL isAtMenu;
 - (void)openQueue;
 - (void)toggleFavourite;
 - (BOOL)isFavourite;

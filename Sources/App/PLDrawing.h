@@ -2,6 +2,8 @@
 
 UIColor *PLHex(uint32_t rgb);
 
+typedef NS_ENUM(NSInteger, PLWeight) { PLWeightMedium, PLWeightSemiBold, PLWeightBold };
+
 /// The colours of one look, dark or light.
 @interface PLPalette : NSObject
 @property (nonatomic) BOOL isLight;
@@ -18,14 +20,21 @@ UIColor *PLHex(uint32_t rgb);
 @property (nonatomic, strong) UIColor *edge;
 @property (nonatomic, strong) UIColor *paper;
 @property (nonatomic, strong) UIColor *marker;
+/// The looks with a wheel: what is written on it, and its middle.
+@property (nonatomic, strong) UIColor *wheelInk;
+@property (nonatomic, strong) UIColor *hub;
+/// Filters that are not chosen.
+@property (nonatomic, strong) UIColor *chip;
+/// Lies behind the chosen row instead of `accent`, if there is one.
+@property (nonatomic, strong) UIImage *selection;
 + (PLPalette *)tape:(BOOL)isLight;
 + (PLPalette *)wheel:(BOOL)isLight;
++ (PLPalette *)classic:(BOOL)isLight;
+/// In the look's own typeface.
+- (UIFont *)fontOfSize:(CGFloat)size weight:(PLWeight)weight;
 @end
 
-typedef NS_ENUM(NSInteger, PLWeight) { PLWeightMedium, PLWeightSemiBold, PLWeightBold };
-
 UIFont *PLTapeFont(CGFloat size, PLWeight weight);
-UIFont *PLWheelFont(CGFloat size, PLWeight weight);
 /// Handwriting, on cassettes and the lyrics' paper.
 UIFont *PLHandFont(CGFloat size);
 
@@ -57,6 +66,10 @@ UIButton *PLIconButton(NSString *icon, CGFloat size, NSString *label, id target,
 /// From 0 to 1.
 @property (nonatomic) double progress;
 @property (nonatomic) BOOL isTurning;
+@end
+
+/// The phone's battery, as small players drew it.
+@interface PLBatteryView : UIView
 @end
 
 /// The words of the song, following it.

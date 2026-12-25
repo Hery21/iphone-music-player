@@ -91,7 +91,7 @@ static void Run(NSMutableArray<void (^)(void)> *steps) {
     void (^step)(void) = steps.firstObject;
     [steps removeObjectAtIndex:0];
     step();
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ Run(steps); });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ Run(steps); });
 }
 
 void PLRunDemo(UIWindow *window) {
@@ -122,14 +122,15 @@ void PLRunDemo(UIWindow *window) {
         [steps addObject:prepare];
         [steps addObject:^{ Picture(window, name); }];
     };
-    for (NSUInteger look = 0; look < 2; look++) {
+    for (NSUInteger look = 0; look < 3; look++) {
         for (NSUInteger light = 0; light < 2; light++) {
-            NSString *prefix = [NSString stringWithFormat:@"%@-%@", look ? @"wheel" : @"tape", light ? @"light" : @"dark"];
+            NSString *prefix = [NSString stringWithFormat:@"%@-%@", @[ @"tape", @"wheel", @"classic" ][look], light ? @"light" : @"dark"];
             NSString * (^named)(NSString *) = ^NSString *(NSString *name) { return [NSString stringWithFormat:@"%@-%@", prefix, name]; };
             [steps addObject:^{
                 PLSettings.isLight = light == 1;
-                PLSettings.look = look ? PLLookWheel : PLLookTape;
+                PLSettings.look = (PLLookKind)look;
             }];
+            if (look == PLLookClassic) shoot(named(@"0-menu"), ^{ [root openMenu]; });
             shoot(named(@"1-songs"), ^{ [root selectTab:0]; });
             shoot(named(@"2-albums"), ^{ root.page.changeFilter(1); });
             [steps addObject:^{ root.page.changeFilter(0); }];

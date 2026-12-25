@@ -267,13 +267,15 @@ static UIFont *NoteFont(void) {
         [button setTitle:_row.choices[i] forState:UIControlStateNormal];
         if (isOn) button.accessibilityTraits |= UIAccessibilityTraitSelected;
         if (isLook) {
-            button.backgroundColor = i == 0 ? palette.paper : PLHex(palette.isLight ? 0xdbe7fd : 0x1b2f63);
+            button.backgroundColor = i == 0 ? palette.paper : i == 1 ? PLHex(palette.isLight ? 0xdbe7fd : 0x1b2f63) : PLHex(palette.isLight ? 0xc9cbd0 : 0x000000);
             button.layer.borderWidth = 3;
             button.layer.borderColor = (isOn ? palette.accent : [UIColor clearColor]).CGColor;
             button.contentVerticalAlignment = UIControlContentVerticalAlignmentBottom;
             button.titleEdgeInsets = UIEdgeInsetsMake(0, 0, 6, 0);
             [button setTitleColor:palette.ink forState:UIControlStateNormal];
-            [button addSubview:i == 0 ? [self smallCassette] : [self smallWheel]];
+            UIView *picture = [self pictureOfLook:i];
+            picture.tag = 101;
+            [button addSubview:picture];
         } else {
             button.backgroundColor = isOn ? palette.accent : palette.key;
             [button setTitleColor:isOn ? palette.accentInk : palette.ink forState:UIControlStateNormal];
@@ -284,22 +286,34 @@ static UIFont *NoteFont(void) {
     }
 }
 
-- (UIView *)smallCassette {
-    PLCassette *cassette = [[PLCassette alloc] initWithFrame:CGRectMake(18, 14, 104, 67)];
-    cassette.progress = 0.3;
-    return cassette;
-}
-
-- (UIView *)smallWheel {
-    UIView *wheel = [[UIView alloc] initWithFrame:CGRectMake(36, 13, 68, 68)], *hub = [[UIView alloc] initWithFrame:CGRectMake(21, 21, 26, 26)];
-    PLPalette *palette = [PLPalette wheel:_look.palette.isLight];
-    wheel.backgroundColor = palette.isLight ? [UIColor whiteColor] : palette.key;
-    hub.backgroundColor = palette.accent;
-    wheel.layer.cornerRadius = 34;
-    hub.layer.cornerRadius = 13;
-    wheel.userInteractionEnabled = NO;
-    [wheel addSubview:hub];
-    return wheel;
+/// A small picture of a look, 78 points wide.
+- (UIView *)pictureOfLook:(NSUInteger)look {
+    if (look == 0) {
+        PLCassette *cassette = [[PLCassette alloc] initWithFrame:CGRectMake(0, 0, 78, 50)];
+        cassette.progress = 0.3;
+        return cassette;
+    }
+    BOOL isLight = _look.palette.isLight, isClassic = look == 2;
+    PLPalette *palette = isClassic ? [PLPalette classic:isLight] : [PLPalette wheel:isLight];
+    UIView * (^part)(CGRect, CGFloat, UIColor *) = ^UIView *(CGRect frame, CGFloat corner, UIColor *color) {
+        UIView *view = [[UIView alloc] initWithFrame:frame];
+        view.backgroundColor = color;
+        view.layer.cornerRadius = corner;
+        view.userInteractionEnabled = NO;
+        return view;
+    };
+    UIView *picture = part(CGRectMake(0, 0, 78, 74), 0, [UIColor clearColor]);
+    if (!isClassic) {
+        [picture addSubview:part(CGRectMake(9, 7, 60, 60), 30, isLight ? [UIColor whiteColor] : palette.key)];
+        [picture addSubview:part(CGRectMake(27, 25, 24, 24), 12, palette.hub)];
+        return picture;
+    }
+    [picture addSubview:part(CGRectMake(16, 0, 46, 74), 6, palette.hub)];
+    [picture addSubview:part(CGRectMake(20, 4, 38, 29), 2, palette.paper)];
+    [picture addSubview:part(CGRectMake(20, 9, 19, 5), 0, palette.accent)];
+    [picture addSubview:part(CGRectMake(23, 38, 32, 32), 16, palette.key)];
+    [picture addSubview:part(CGRectMake(33, 48, 12, 12), 6, palette.hub)];
+    return picture;
 }
 
 - (void)layoutSubviews {
@@ -312,7 +326,10 @@ static UIFont *NoteFont(void) {
         case PLRowChoice: {
             _title.frame = CGRectMake(16, 6, width - 32, 22);
             CGFloat each = (width - 32 - 8 * (_choices.count - 1)) / _choices.count;
-            for (NSUInteger i = 0; i < _choices.count; i++) _choices[i].frame = CGRectMake(16 + i * (each + 8), 32, each, height - 40);
+            for (NSUInteger i = 0; i < _choices.count; i++) {
+                _choices[i].frame = CGRectMake(16 + i * (each + 8), 32, each, height - 40);
+                [_choices[i] viewWithTag:101].center = CGPointMake(each / 2, 46);
+            }
             return;
         }
         case PLRowList: {

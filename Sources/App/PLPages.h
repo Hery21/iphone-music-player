@@ -6,6 +6,9 @@
 @protocol PLNavigator <NSObject>
 - (void)push:(PLPage *)page;
 - (void)pop;
+/// Shows the first page of a tab. `filter` is one of that page's filters, or -1 to leave it as it is.
+- (void)openTab:(NSInteger)tab filter:(NSInteger)filter;
+- (void)openPlayer;
 /// A short message that goes away by itself.
 - (void)say:(NSString *)text;
 - (void)askForText:(NSString *)title text:(NSString *)text placeholder:(NSString *)placeholder done:(void (^)(NSString *text))done;
@@ -18,6 +21,8 @@
 
 - (instancetype)initWithNavigator:(id<PLNavigator>)navigator;
 
+/// The way to everything else, for a look without tabs.
+- (PLPage *)menuPage;
 - (PLPage *)songsPage;
 - (PLPage *)playlistsPage;
 - (PLPage *)searchPage;
