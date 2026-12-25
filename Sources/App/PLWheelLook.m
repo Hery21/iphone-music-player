@@ -284,7 +284,7 @@ static UIFont *NoteFont(PLPalette *palette) {
     CGFloat width = self.contentView.bounds.size.width, height = self.contentView.bounds.size.height, left = 12, right = width - 12;
     _behind.frame = self.contentView.bounds;
     _arrow.frame = CGRectMake(width - 24, (height - 18) / 2, 18, 18);
-    if (_look.palette.selection && _row.opens && !_value.text.length) right -= 16;
+    if (_look.palette.selection && _row.opens && !_value.text.length) right -= 12;
     if (_row.kind == PLRowNote) {
         _playing.hidden = YES;
         _title.frame = CGRectMake(12, 0, width - 24, height);
@@ -297,7 +297,7 @@ static UIFont *NoteFont(PLPalette *palette) {
     } else {
         CGFloat valueWidth = MIN(ceil([_value sizeThatFits:CGSizeZero].width), width / 2);
         _value.frame = CGRectMake(right - valueWidth, 0, valueWidth, height);
-        right -= valueWidth + 8;
+        if (valueWidth > 0) right -= valueWidth + 8;
     }
     _playing.hidden = ![_look isCurrent:_row];
     if (!_playing.hidden) {

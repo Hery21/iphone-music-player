@@ -7,6 +7,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 app=build/simulator/Deck.app
 rm -rf build && mkdir -p "$app" build/screens
+# The simulator takes the longest to start, so everything else is made meanwhile.
+device=$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
+xcrun simctl boot "$device" || true
+python3 tools/make-sound.py build/sound & sound=$!
 xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=12.0 -fobjc-arc -DPL_DEMO=1 -ISources/Core -ISources/App \
     -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations \
     -framework AVFoundation -framework CFNetwork -framework CoreGraphics -framework CoreMedia -framework CoreText \
@@ -15,13 +19,11 @@ xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=12.0 -f
 cp -R Resources/ "$app/"
 /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' "$app/Info.plist"
 codesign --force --sign - "$app"
-device=$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
-xcrun simctl boot "$device" || true
+wait $sound
 xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl install "$device" "$app"
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Resources/Info.plist)
 data=$(xcrun simctl get_app_container "$device" "$bundle" data)
-python3 tools/make-sound.py build/sound
 mkdir -p "$data/Documents" && cp build/sound/short.m4a "$data/Documents/"
 python3 -m http.server 8765 --bind 127.0.0.1 --directory build/sound >/dev/null 2>&1 &
 xcrun simctl launch --console-pty "$device" "$bundle" > build/screens/log.txt 2>&1 &

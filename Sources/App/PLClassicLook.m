@@ -129,7 +129,7 @@ static const CGFloat StatusBar = 20, BarHeight = 24, MenuRow = 28;
         y += 38;
     }
     self.preview.hidden = !isMenu;
-    CGFloat tableWidth = isMenu ? round(width / 2) : width;
+    CGFloat tableWidth = isMenu ? round(width * 0.54) : width;
     self.table.frame = CGRectMake(0, y, tableWidth, height - y);
     if (!isMenu) return;
     [CATransaction begin];
