@@ -1,5 +1,6 @@
 #import "PLLook.h"
 
+#import "PLEqualizerView.h"
 #import "PLPlayer.h"
 #import "PLSong.h"
 
@@ -14,7 +15,31 @@ NSString *const PLTabIcons[4] = { @"songs", @"lists", @"search", @"gear" };
 @property (nonatomic, weak) PLPage *shownPage;
 @end
 
+#if PL_DEMO
+UIEdgeInsets PLDemoInsets = { 20, 0, 0, 0 };
+#endif
+
 @implementation PLLook
+
+- (UIEdgeInsets)insets {
+#if PL_DEMO
+    return PLDemoInsets;
+#endif
+    return self.view.safeAreaInsets;
+}
+
+- (CGFloat)topInset {
+    return MAX(20, self.insets.top);
+}
+
+- (CGFloat)bottomInset {
+    return self.insets.bottom;
+}
+
+- (void)viewSafeAreaInsetsDidChange {
+    [super viewSafeAreaInsetsDidChange];
+    [self.view setNeedsLayout];
+}
 
 - (instancetype)initWithHost:(id<PLHost>)host palette:(PLPalette *)palette {
     self = [super initWithNibName:nil bundle:nil];
@@ -166,11 +191,31 @@ NSString *const PLTabIcons[4] = { @"songs", @"lists", @"search", @"gear" };
             if (page.loadMore) page.loadMore(page);
         });
     }
-    return [self cellForRow:page.rows[(NSUInteger)index] at:index];
+    PLRow *row = page.rows[(NSUInteger)index];
+    return row.kind == PLRowEqualizer ? [self equalizerCell] : [self cellForRow:row at:index];
+}
+
+/// The same in all looks but for its colours.
+- (UITableViewCell *)equalizerCell {
+    UITableViewCell *cell = [self.table dequeueReusableCellWithIdentifier:@"equalizer"];
+    if (!cell) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"equalizer"];
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        cell.backgroundColor = [UIColor clearColor];
+        PLEqualizerView *view = [[PLEqualizerView alloc] initWithFrame:CGRectInset(cell.contentView.bounds, 8, 4)];
+        view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        view.tag = 101;
+        [view showPalette:self.palette];
+        [cell.contentView addSubview:view];
+    }
+    [(PLEqualizerView *)[cell.contentView viewWithTag:101] update];
+    return cell;
 }
 
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
-    return [self heightOfRow:self.host.page.rows[(NSUInteger)[self indexOfPath:indexPath]]];
+    PLRow *row = self.host.page.rows[(NSUInteger)[self indexOfPath:indexPath]];
+    // Leaves room for the first presets.
+    return row.kind == PLRowEqualizer ? MIN(200, tableView.bounds.size.height - 60) : [self heightOfRow:row];
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {

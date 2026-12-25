@@ -273,7 +273,7 @@ static const NSInteger MenuTab = 4;
     CGFloat width = self.view.bounds.size.width - 40;
     self.message.text = text;
     CGSize size = [self.message sizeThatFits:CGSizeMake(width - 24, 200)];
-    self.message.frame = CGRectMake(20, 26, width, MIN(size.height, 90) + 18);
+    self.message.frame = CGRectMake(20, self.look.topInset + 6, width, MIN(size.height, 90) + 18);
     self.message.alpha = 1;
     UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, text);
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideMessage) object:nil];

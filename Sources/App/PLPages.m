@@ -1,5 +1,6 @@
 #import "PLPages.h"
 
+#import "PLEqualizer.h"
 #import "PLExpiry.h"
 #import "PLLibrary.h"
 #import "PLPlayer.h"
@@ -764,6 +765,8 @@ static PLRow *Choice(NSString *title, NSArray<NSString *> *choices, NSInteger ch
         Player().keepsPlaying = choice == 0;
         [Store() changed];
     });
+    PLRow *equalizer = [PLRow actionWithTitle:@"Equalizer" icon:@"faders" action:^{ [weakSelf.navigator push:[weakSelf equalizerPage]]; }];
+    equalizer.value = PLEqualizerPresetOfGains(Player().equalizer);
     PLRow *sleep = [PLRow actionWithTitle:@"Sleep timer" icon:@"clock" action:^{ [weakSelf.navigator push:[weakSelf sleepPage]]; }];
     sleep.value = Player().sleepsAfterSong ? @"After this song"
                   : Player().sleepDate     ? [NSString stringWithFormat:@"%.0f min", ceil(Player().sleepDate.timeIntervalSinceNow / 60)]
@@ -774,7 +777,30 @@ static PLRow *Choice(NSString *title, NSArray<NSString *> *choices, NSInteger ch
     PLRow *expiry = [PLRow actionWithTitle:@"App opens until" icon:@"key" action:^{ [weakSelf.navigator push:[weakSelf testPage]]; }];
     expiry.value = [weakSelf expiryTextWithTime:NO];
     PLRow *help = [PLRow actionWithTitle:@"How it works" icon:@"help" action:^{ [weakSelf.navigator push:[weakSelf helpPage]]; }];
-    return @[ look, colors, similar, sleep, saved, expiry, help ];
+    return @[ look, colors, similar, equalizer, sleep, saved, expiry, help ];
+}
+
+- (PLPage *)equalizerPage {
+    PLPage *page = [[PLPage alloc] init];
+    page.title = @"Equalizer";
+    page.reload = ^(PLPage *page) {
+        NSString *present = PLEqualizerPresetOfGains(Player().equalizer);
+        NSMutableArray *rows = [NSMutableArray arrayWithObject:[PLRow rowOfKind:PLRowEqualizer title:@"Faders"]];
+        for (NSString *name in PLEqualizerPresets()) {
+            BOOL isPresent = [name isEqualToString:present];
+            PLRow *row = [PLRow actionWithTitle:name icon:isPresent ? @"check" : @"faders" action:^{
+                Player().equalizer = PLEqualizerGainsOfPreset(name);
+                [Store() changed];
+            }];
+            row.value = isPresent ? @"On" : nil;
+            [rows addObject:row];
+        }
+        [rows addObject:[PLRow noteWithText:@"Heard in songs on this phone. A song that comes straight from YouTube plays without it: save it first."]];
+        page.rows = rows;
+    };
+    page.reload(page);
+    page.selectedRow = 1;
+    return page;
 }
 
 - (PLPage *)sleepPage {

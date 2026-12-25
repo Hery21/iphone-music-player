@@ -3,6 +3,8 @@
 
 #import <UIKit/UIKit.h>
 
+#import "PLEqualizer.h"
+#import "PLEqualizerTap.h"
 #import "PLLibrary.h"
 #import "PLLyrics.h"
 #import "PLPlayer.h"
@@ -78,13 +80,13 @@ static void RunSoundTest(void) {
     };
     PLSong *flac = PLSongMake(@"file", @"short-flac.flac", @"FLAC", nil), *alac = PLSongMake(@"file", @"short-alac.m4a", @"ALAC", nil);
     void (^testStream)(void) = ^{
-    [player playSongs:@[ file, missing, stream ] startingAt:0 shuffled:NO];
-    Expect(@"a file plays", 15, ^BOOL { return isPlaying(file, 0.5); }, ^{
-        Expect(@"the next song follows, past one that is missing", 20, ^BOOL { return isPlaying(stream, 2) && [player.quality isEqualToString:@"AAC 128 kbps"]; }, ^{
-            [player seekTo:12];
-            Expect(@"moving within a stream", 15, ^BOOL { return isPlaying(stream, 13); }, testSaving);
+        [player playSongs:@[ file, missing, stream ] startingAt:0 shuffled:NO];
+        Expect(@"a file plays", 15, ^BOOL { return isPlaying(file, 0.5); }, ^{
+            Expect(@"the next song follows, past one that is missing", 20, ^BOOL { return isPlaying(stream, 2) && [player.quality isEqualToString:@"AAC 128 kbps"]; }, ^{
+                [player seekTo:12];
+                Expect(@"moving within a stream", 15, ^BOOL { return isPlaying(stream, 13); }, testSaving);
+            });
         });
-    });
     };
     NSString *lossless = @"Lossless 16-bit/44.1 kHz";
     [player playSongs:@[ flac, alac, file ] startingAt:0 shuffled:NO];
@@ -92,7 +94,13 @@ static void RunSoundTest(void) {
         [player next];
         Expect(@"so is Apple Lossless", 10, ^BOOL { return isPlaying(alac, 0.5) && [player.quality isEqualToString:lossless]; }, ^{
             [player next];
-            Expect(@"AAC is called AAC", 10, ^BOOL { return isPlaying(file, 0.5) && [player.quality hasPrefix:@"AAC "]; }, testStream);
+            long before = PLTapSampleCount();
+            Expect(@"AAC is called AAC, and goes through the equalizer", 10, ^BOOL {
+                return isPlaying(file, 0.5) && [player.quality hasPrefix:@"AAC "] && PLTapSampleCount() > before + 10000;
+            }, ^{
+                player.equalizer = PLEqualizerGainsOfPreset(@"Off");
+                testStream();
+            });
         });
     });
 }
@@ -107,6 +115,8 @@ static void Run(NSMutableArray<void (^)(void)> *steps) {
 }
 
 void PLRunDemo(UIWindow *window) {
+    // How large the app may be on this phone, to see whether iOS puts bars around it.
+    PLLog(@"The screen is %@, the phone's own %@", NSStringFromCGSize(UIScreen.mainScreen.bounds.size), NSStringFromCGSize(UIScreen.mainScreen.nativeBounds.size));
     window.frame = CGRectMake(0, 0, 320, 568); // An iPhone 5s.
     NSArray<PLSong *> *songs = DemoSongs();
     PLStore *store = [PLStore shared];
@@ -125,6 +135,7 @@ void PLRunDemo(UIWindow *window) {
     PLRootViewController *root = [[PLRootViewController alloc] init];
     window.rootViewController = root;
     [window makeKeyAndVisible];
+    [PLPlayer shared].equalizer = PLEqualizerGainsOfPreset(@"Rock");
     [[PLPlayer shared] pretendToPlay:songs at:96];
     NSArray *lyrics = PLLyricsFromText(@"[00:80.00]The kettle sings in minor keys\n[00:88.00]Your window leaks a yellow light\n[00:94.00]We tune the dial to blue hour radio\n"
                                        @"[01:41.00]and let the static say goodnight\n[01:48.00]\n[01:52.00]Nobody asks us where we go\n[01:58.00]The city hums it back to me");
@@ -154,7 +165,7 @@ void PLRunDemo(UIWindow *window) {
             shoot(named(@"7-found"), ^{ root.page.changeQuery(@"mira", NO); });
             [steps addObject:^{ root.page.changeQuery(@"", NO); }];
             shoot(named(@"8-settings"), ^{ [root selectTab:3]; });
-            shoot(named(@"9-help"), ^{ root.page.rows.lastObject.action(); });
+            shoot(named(@"9-equalizer"), ^{ root.page.rows[3].action(); });
             shoot(named(@"a-playing"), ^{
                 root.screen = PLScreenNowPlaying;
                 [root showLyrics:lyrics];
@@ -165,6 +176,30 @@ void PLRunDemo(UIWindow *window) {
                 root.screen = PLScreenPage;
                 [root selectTab:3];
             }];
+        }
+    }
+    // The larger phones, each look once: iPhone 7 Plus and iPhone 13 Pro Max.
+    NSArray *phones = @[ @[ @"7plus", @414, @736, @20, @0 ], @[ @"13promax", @428, @926, @47, @34 ] ];
+    for (NSArray *phone in phones) {
+        for (NSUInteger look = 0; look < 3; look++) {
+            NSString * (^named)(NSString *) = ^NSString *(NSString *name) { return [NSString stringWithFormat:@"%@-%lu-%@", phone[0], (unsigned long)look, name]; };
+            [steps addObject:^{
+                PLDemoInsets = UIEdgeInsetsMake([phone[3] doubleValue], 0, [phone[4] doubleValue], 0);
+                window.frame = CGRectMake(0, 0, [phone[1] doubleValue], [phone[2] doubleValue]);
+                PLSettings.isLight = NO;
+                PLSettings.look = (PLLookKind)look;
+            }];
+            shoot(named(@"1-songs"), ^{ look == PLLookClassic ? [root openMenu] : [root selectTab:0]; });
+            shoot(named(@"2-equalizer"), ^{
+                [root selectTab:3];
+                root.page.rows[3].action();
+            });
+            shoot(named(@"3-playing"), ^{
+                root.screen = PLScreenNowPlaying;
+                [root showLyrics:lyrics];
+            });
+            shoot(named(@"4-lyrics"), ^{ root.screen = PLScreenLyrics; });
+            [steps addObject:^{ root.screen = PLScreenPage; }];
         }
     }
     Run(steps);

@@ -1,11 +1,11 @@
 # Deck
 
-A music player for the iPhone 5s (iOS 12), in three looks: a cassette deck, a click-wheel player, and a classic
+A music player for iPhones from the 5s (iOS 12) on, in three looks: a cassette deck, a click-wheel player, and a classic
 small player with a menu.
 
 - Your own songs from the Music app and from files, and YouTube Music without signing in
 - Songs from YouTube Music can be saved to play offline
-- Playlists that mix both, favourites, lyrics that follow the song, a sleep timer
+- Playlists that mix both, favourites, lyrics that follow the song, an equalizer, a sleep timer
 - Dark and light
 
 **Status:** built, and its screens seen in Apple's simulator, but not yet tried on the phone.

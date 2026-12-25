@@ -1,6 +1,6 @@
 # Plan
 
-**Goal:** a good-looking music player for one iPhone 5s (iOS 12), that plays music stored on the phone and YouTube Music.
+**Goal:** a good-looking music player for the user's iPhone 5s (iOS 12), and also their 7 Plus and 13 Pro Max, that plays music stored on the phone and YouTube Music.
 
 **Status (2026-12-24): milestones M1 to M6 are built, before M0 could be tried on the phone, because the user has no laptop at
 hand.** The core is tested on Linux, the screens were seen in Apple's simulator. Nothing was seen on the phone. Next: the
@@ -153,9 +153,12 @@ How it stays one app:
 ### M6: Comfort
 
 - [x] Sleep timer
+- [x] Equalizer: five bands and presets, for songs on the phone. iOS gives no access to the sound of a stream; playing streams
+      through it would mean fetching each song whole before it starts
+- [x] Larger iPhones: 7 Plus and 13 Pro Max, with the notch
 - [x] The quality of the song on Now playing, such as "Lossless 16-bit/44.1 kHz" or "AAC 256 kbps"
 
-**Not planned:** Google sign-in, video, Opus, crossfade, equaliser, casting, podcasts, App Store.
+**Not planned:** Google sign-in, video, Opus, crossfade, casting, podcasts, App Store.
 
 ## Risks
 

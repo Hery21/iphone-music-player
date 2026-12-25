@@ -37,6 +37,9 @@ extern NSString *const PLTabIcons[4];
 - (instancetype)initWithHost:(id<PLHost>)host palette:(PLPalette *)palette;
 @property (nonatomic, weak, readonly) id<PLHost> host;
 @property (nonatomic, strong, readonly) PLPalette *palette;
+/// Where the status bar or the notch ends, and how much the line at the bottom of newer phones takes.
+- (CGFloat)topInset;
+- (CGFloat)bottomInset;
 /// The rows of the page.
 @property (nonatomic, strong, readonly) UITableView *table;
 @property (nonatomic, strong, readonly) UITextField *searchField;
@@ -66,6 +69,11 @@ extern NSString *const PLTabIcons[4];
 - (BOOL)isCurrent:(PLRow *)row;
 
 @end
+
+#if PL_DEMO
+/// Stands for another phone's notch and bottom line.
+extern UIEdgeInsets PLDemoInsets;
+#endif
 
 /// Keys for the filters of a page, in one line that can be moved sideways.
 @interface PLFilterBar : UIScrollView

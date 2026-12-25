@@ -4,6 +4,8 @@
 #import <MediaPlayer/MediaPlayer.h>
 #import <UIKit/UIKit.h>
 
+#import "PLEqualizer.h"
+#import "PLEqualizerTap.h"
 #import "PLLibrary.h"
 #import "PLPictures.h"
 #import "PLQuality.h"
@@ -30,7 +32,7 @@ static const NSUInteger MaxFailures = 3;
 
 // Undocumented, but the only way to give AVPlayer's own requests a user agent.
 static NSString *const AssetHeadersKey = @"AVURLAssetHTTPHeaderFieldsKey";
-static NSString *const KeepsPlayingKey = @"keepsPlaying";
+static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = @"equalizer";
 
 @interface PLPlayer ()
 @property (nonatomic, strong) AVPlayer *player;
@@ -73,6 +75,9 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
     self = [super init];
     if (!self) return nil;
     [[NSUserDefaults standardUserDefaults] registerDefaults:@{ KeepsPlayingKey : @YES }];
+    NSArray *gains = [[NSUserDefaults standardUserDefaults] arrayForKey:EqualizerKey];
+    _equalizer = gains.count == PLEqualizerBands ? gains : PLEqualizerGainsOfPreset(@"Off");
+    PLTapSetGains(_equalizer);
     _player = [[AVPlayer alloc] init];
     _backgroundTask = UIBackgroundTaskInvalid;
     [_player addObserver:self forKeyPath:@"currentItem.status" options:0 context:NULL];
@@ -195,6 +200,27 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
     [[NSUserDefaults standardUserDefaults] setBool:keepsPlaying forKey:KeepsPlayingKey];
 }
 
+- (void)setEqualizer:(NSArray<NSNumber *> *)equalizer {
+    _equalizer = [equalizer copy];
+    [[NSUserDefaults standardUserDefaults] setObject:_equalizer forKey:EqualizerKey];
+    PLTapSetGains(_equalizer);
+    [self useEqualizer];
+}
+
+/// Leaves the sound entirely alone while the equalizer is off, so that lossless songs stay lossless.
+- (void)useEqualizer {
+    AVPlayerItem *item = self.player.currentItem;
+    AVURLAsset *asset = (AVURLAsset *)item.asset;
+    // Asking for the tracks before they are loaded would make the app wait.
+    if (![asset isKindOfClass:[AVURLAsset class]] || [asset statusOfValueForKey:@"tracks" error:NULL] != AVKeyValueStatusLoaded) return;
+    BOOL isOff = [PLEqualizerPresetOfGains(self.equalizer) isEqualToString:@"Off"];
+    if (isOff) {
+        item.audioMix = nil;
+    } else if (!item.audioMix) {
+        item.audioMix = PLEqualizedMix([asset tracksWithMediaType:AVMediaTypeAudio].firstObject);
+    }
+}
+
 #pragma mark - Beginning a song
 
 - (void)beginSongAt:(double)position {
@@ -281,6 +307,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
         dispatch_async(dispatch_get_main_queue(), ^{
             if (turn != self.turn) return;
             self.quality = quality;
+            [self useEqualizer];
             [self changed];
         });
     }];

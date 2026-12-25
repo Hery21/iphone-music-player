@@ -14,10 +14,16 @@
 xtool must be logged in with your Apple ID, as for Vidya. Connect only the iPhone 5s, unlock it, and trust the PC.
 
 ```bash
-xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.4.0.ipa
+xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.5.0.ipa
 ```
 
 Then on the phone: Settings, General, Device Management (or Profiles), your Apple ID, Trust.
+
+### Other iPhones
+
+The same file runs on 64-bit iPhones with iOS 12 or later, and fits larger screens. For another iPhone, connect only that one and run the
+same command. From iOS 16 on, first turn on Developer Mode: Settings, Privacy & Security, Developer Mode. It appears there after the first
+try to install. Each phone has its own 7 days, songs and playlists.
 
 A free Apple ID lets the app open for 7 days. Install the same file again before then, **without deleting the app**: lists and saved
 songs should stay. The date is in the app under Settings.
@@ -76,6 +82,8 @@ Then Settings, App opens until, Send the report. It says how each song played. R
 - ☐ Changing the look while a song plays does not interrupt it
 - ☐ Now playing says the quality of a song: lossless, or its format and bitrate
 - ☐ Lyrics follow the song; tapping a line goes there
+- ☐ Equalizer: a preset and the faders are heard at once in a song on the phone, without crackling
+- ☐ iPhone 7 Plus and 13 Pro Max: the app fills the screen, with nothing under the notch or the line at the bottom
 - ☐ Long lists scroll smoothly; the letters at the side work
 
 **At the end**

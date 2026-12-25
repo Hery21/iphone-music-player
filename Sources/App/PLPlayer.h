@@ -54,6 +54,9 @@ extern NSNotificationName const PLPlayerDidSkip;
 @property (nonatomic, strong) NSDate *sleepDate;
 @property (nonatomic) BOOL sleepsAfterSong;
 
+/// Decibels for each band. Heard in songs on this phone, not in streams.
+@property (nonatomic, copy) NSArray<NSNumber *> *equalizer;
+
 /// Remembers the queue for the next time the app is opened, and brings it back, paused.
 - (void)keepQueue;
 - (void)restoreQueue;

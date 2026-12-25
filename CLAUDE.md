@@ -1,6 +1,7 @@
 # iPhone music player
 
-A personal music player for the user's own **iPhone 5s** (arm64, 1 GB, iOS 12.5.8, not jailbroken): songs on the phone and
+A personal music player for the user's own **iPhone 5s** (arm64, 1 GB, iOS 12.5.8, not jailbroken), and also for
+their iPhone 7 Plus and 13 Pro Max: songs on the phone and
 YouTube Music. Objective-C and UIKit, built on Linux with Theos, installed over USB with a free Apple ID. No store.
 
 Read [docs/plan.md](docs/plan.md) first: decisions, design and milestones; its checkboxes are the record of progress. [docs/using.md](docs/using.md) says what was seen

@@ -28,7 +28,7 @@ static UIImage *Square(UIImage *image, CGFloat points) {
     if (!image || image.size.width <= 0 || image.size.height <= 0) return nil;
     CGFloat factor = MAX(points / image.size.width, points / image.size.height);
     CGSize size = CGSizeMake(image.size.width * factor, image.size.height * factor);
-    UIGraphicsBeginImageContextWithOptions(CGSizeMake(points, points), YES, 2);
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(points, points), YES, 0);
     [image drawInRect:CGRectMake((points - size.width) / 2, (points - size.height) / 2, size.width, size.height)];
     UIImage *square = UIGraphicsGetImageFromCurrentImageContext();
     UIGraphicsEndImageContext();
@@ -39,7 +39,7 @@ static void Finish(NSString *key, UIImage *image, CGFloat points, void (^complet
     UIImage *square = Square(image, points);
     dispatch_async(dispatch_get_main_queue(), ^{
         // Remember also that there is none.
-        [Cache() setObject:square ?: [NSNull null] forKey:key cost:square ? (NSUInteger)(points * points * 16) : 100];
+        [Cache() setObject:square ?: [NSNull null] forKey:key cost:square ? (NSUInteger)(square.size.width * square.size.height * square.scale * square.scale * 4) : 100];
         completion(square);
     });
 }

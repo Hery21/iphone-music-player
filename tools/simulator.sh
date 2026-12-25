@@ -8,14 +8,16 @@ cd "$(dirname "$0")/.."
 app=build/simulator/Deck.app
 rm -rf build && mkdir -p "$app" build/screens
 # The simulator takes the longest to start, so everything else is made meanwhile.
-device=$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
+device=$(xcrun simctl list devices available | grep -E 'iPhone.*Pro Max' | head -1 | grep -oE '[0-9A-F-]{36}')
 xcrun simctl boot "$device" || true
 python3 tools/make-sound.py build/sound & sound=$!
 xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=12.0 -fobjc-arc -DPL_DEMO=1 -ISources/Core -ISources/App \
     -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations \
     -framework AVFoundation -framework CFNetwork -framework CoreGraphics -framework CoreMedia -framework CoreText \
-    -framework MediaPlayer -framework QuartzCore -framework UIKit -framework Foundation \
+    -framework MediaPlayer -framework MediaToolbox -framework QuartzCore -framework UIKit -framework Foundation \
     Sources/Core/*.m Sources/App/*.m -o "$app/Deck"
+# The app for the phone is built with the SDK of iOS 12.4, and iOS treats such apps differently. Say the same here.
+xcrun vtool -set-build-version iossim 14.0 12.4 -replace -output "$app/Deck.12" "$app/Deck" && mv "$app/Deck.12" "$app/Deck"
 cp -R Resources/ "$app/"
 /usr/libexec/PlistBuddy -c 'Add :NSAppTransportSecurity dict' -c 'Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true' "$app/Info.plist"
 codesign --force --sign - "$app"

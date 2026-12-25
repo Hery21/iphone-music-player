@@ -7,7 +7,7 @@
 #import "PLText.h"
 #import "PLWheelLookSubclass.h"
 
-static const CGFloat StatusBar = 20, BarHeight = 24, MenuRow = 28;
+static const CGFloat BarHeight = 24, MenuRow = 28;
 
 @interface PLClassicLook ()
 @property (nonatomic, strong) UIView *body;
@@ -84,12 +84,13 @@ static const CGFloat StatusBar = 20, BarHeight = 24, MenuRow = 28;
     CGSize size = self.view.bounds.size;
     CGFloat bodyWidth = size.width - 12, wheel = round(bodyWidth * 0.665);
     // On taller phones the player stays as it was, with space around it.
-    CGFloat height = MIN(size.height - StatusBar - 8, bodyWidth * 1.78), top = StatusBar + 2 + (size.height - StatusBar - 8 - height) / 2;
+    CGFloat space = size.height - self.topInset - self.bottomInset - 8;
+    CGFloat height = MIN(space, bodyWidth * 1.78), top = self.topInset + 2 + (space - height) / 2;
     self.body.frame = CGRectMake(6, top, bodyWidth, height);
     CGFloat displayHeight = round(height - wheel - 18 - 24 - 24);
     self.display.frame = CGRectMake(6 + 14, top + 14, bodyWidth - 28, displayHeight);
-    CGFloat below = CGRectGetMaxY(self.display.frame), space = CGRectGetMaxY(self.body.frame) - below;
-    self.wheel.frame = CGRectMake((size.width - wheel) / 2, below + round((space - wheel) / 2), wheel, wheel);
+    CGFloat below = CGRectGetMaxY(self.display.frame), rest = CGRectGetMaxY(self.body.frame) - below;
+    self.wheel.frame = CGRectMake((size.width - wheel) / 2, below + round((rest - wheel) / 2), wheel, wheel);
 }
 
 - (CGRect)contentRect {

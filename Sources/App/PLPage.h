@@ -15,6 +15,8 @@ typedef NS_ENUM(NSInteger, PLRowKind) {
     PLRowChoice,
     /// A text to read.
     PLRowNote,
+    /// The faders of the equalizer.
+    PLRowEqualizer,
 };
 
 @interface PLRow : NSObject

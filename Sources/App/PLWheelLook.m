@@ -6,7 +6,7 @@
 #import "PLSong.h"
 #import "PLText.h"
 
-static const CGFloat StatusBar = 20, WheelSize = 206, Frame = 2, StripHeight = 30;
+static const CGFloat WheelSize = 206, Frame = 2, StripHeight = 30;
 
 static UIFont *NoteFont(PLPalette *palette) {
     return [palette fontOfSize:15 weight:PLWeightMedium];
@@ -20,6 +20,7 @@ static UIFont *NoteFont(PLPalette *palette) {
     UILabel *_menu;
     NSArray<UIImageView *> *_icons;
     PLWheelMotion *_motion;
+    UISelectionFeedbackGenerator *_clicks;
     double _angle;
     NSTimeInterval _time;
     double _turned;
@@ -31,6 +32,7 @@ static UIFont *NoteFont(PLPalette *palette) {
     self = [super initWithFrame:CGRectZero];
     _palette = palette;
     _motion = [[PLWheelMotion alloc] init];
+    _clicks = [[UISelectionFeedbackGenerator alloc] init];
     self.backgroundColor = palette.key;
     self.tintColor = palette.wheelInk;
     _glow = [[UIView alloc] init];
@@ -108,6 +110,7 @@ static UIFont *NoteFont(PLPalette *palette) {
     _turned = 0;
     _isTurning = _wasHeld = NO;
     [_motion reset];
+    [_clicks prepare];
     if (hypot(point.x - middle, point.y - middle) < _hub.bounds.size.width / 2) {
         _key = PLWheelCentre;
         _hub.alpha = 0.7;
@@ -147,7 +150,10 @@ static UIFont *NoteFont(PLPalette *palette) {
     NSInteger steps = [_motion stepsForAngle:change seconds:touch.timestamp - _time];
     _angle = angle;
     _time = touch.timestamp;
-    if (steps && self.onTurn) self.onTurn(steps);
+    if (!steps) return;
+    // Newer phones can be felt. The iPhone 5s does nothing here.
+    [_clicks selectionChanged];
+    if (self.onTurn) self.onTurn(steps);
 }
 
 - (void)letGo {
@@ -470,9 +476,10 @@ static UIFont *NoteFont(PLPalette *palette) {
 
 - (void)placeParts {
     CGSize size = self.view.bounds.size;
-    CGFloat wheel = MIN(WheelSize + MAX(0, size.height - 568) / 3, size.width - 60);
-    self.wheel.frame = CGRectMake((size.width - wheel) / 2, size.height - wheel - 9, wheel, wheel);
-    self.display.frame = CGRectMake(10, StatusBar + 2, size.width - 20, size.height - wheel - 18 - StatusBar - 2);
+    CGFloat statusBar = self.topInset, height = size.height - self.bottomInset;
+    CGFloat wheel = MIN(WheelSize + MAX(0, height - (statusBar - 20) - 568) / 3, size.width - 60);
+    self.wheel.frame = CGRectMake((size.width - wheel) / 2, height - wheel - 9, wheel, wheel);
+    self.display.frame = CGRectMake(10, statusBar + 2, size.width - 20, height - wheel - 18 - statusBar - 2);
 }
 
 - (CGRect)contentRect {
@@ -494,7 +501,7 @@ static UIFont *NoteFont(PLPalette *palette) {
     self.list.frame = self.playing.frame = self.words.frame = inside;
     [self layoutPage];
 
-    CGFloat width = inside.size.width, height = inside.size.height, coverSize = MIN(148, height - 130), text = coverSize + 28;
+    CGFloat width = inside.size.width, height = inside.size.height, coverSize = MIN(round(width / 2), height - 130), text = coverSize + 28;
     self.cover.frame = CGRectMake(14, 16, coverSize, coverSize);
     [self layoutSongTextsAt:text width:width - text - 10 height:coverSize];
     self.seekBar.frame = CGRectMake(14, height - 48 - 52, width - 28, 44);
@@ -664,8 +671,11 @@ static UIFont *NoteFont(PLPalette *palette) {
     index = MIN(MAX(index, 0), (NSInteger)page.rows.count - 1);
     NSInteger before = page.selectedRow;
     page.selectedRow = index;
-    if (before < (NSInteger)page.rows.count) [(PLWheelCell *)[self.table cellForRowAtIndexPath:[self pathOfIndex:before]] setIsPicked:NO];
-    [(PLWheelCell *)[self.table cellForRowAtIndexPath:[self pathOfIndex:index]] setIsPicked:YES];
+    for (NSNumber *place in @[ @(before), @(index) ]) {
+        if (place.integerValue >= (NSInteger)page.rows.count) continue;
+        PLWheelCell *cell = [self.table cellForRowAtIndexPath:[self pathOfIndex:place.integerValue]];
+        if ([cell isKindOfClass:[PLWheelCell class]]) cell.isPicked = place.integerValue == index;
+    }
     if (scroll) [self.table scrollToRowAtIndexPath:[self pathOfIndex:index] atScrollPosition:UITableViewScrollPositionNone animated:NO];
 }
 
@@ -774,7 +784,8 @@ static UIFont *NoteFont(PLPalette *palette) {
     self.wordsTitle.text = song.title;
     self.cover.image = PLSunset(PLNumberOfName(song.album ?: song.title), 148);
     __weak typeof(self) weakSelf = self;
-    PLLoadCover(song, 148, ^(UIImage *image) {
+    CGFloat points = MAX(148, round(self.cover.bounds.size.width));
+    PLLoadCover(song, points, ^(UIImage *image) {
         if (image && [PLPlayer shared].song == song) weakSelf.cover.image = image;
     });
     void (^light)(NSUInteger, BOOL, NSString *) = ^(NSUInteger key, BOOL isOn, NSString *icon) {

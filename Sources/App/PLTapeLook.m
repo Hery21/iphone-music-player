@@ -6,7 +6,7 @@
 #import "PLSong.h"
 #import "PLText.h"
 
-static const CGFloat StatusBar = 20, TabsHeight = 54, MiniHeight = 52, KeysHeight = 78;
+static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 78;
 
 /// Fits a text into a width by lines.
 static CGFloat HeightOfText(NSString *text, UIFont *font, CGFloat width) {
@@ -590,14 +590,15 @@ static UIFont *NoteFont(void) {
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     CGSize size = self.view.bounds.size;
-    self.tabs.frame = CGRectMake(0, size.height - TabsHeight, size.width, TabsHeight);
+    CGFloat statusBar = self.topInset, home = self.bottomInset;
+    self.tabs.frame = CGRectMake(0, size.height - TabsHeight - home, size.width, TabsHeight + home);
     CGFloat tab = size.width / 4;
     for (UIButton *button in self.tabButtons) {
         button.frame = CGRectMake(button.tag * tab, 0, tab, TabsHeight);
         [button viewWithTag:101].frame = CGRectMake((tab - 22) / 2, 7, 22, 22);
         [button viewWithTag:102].frame = CGRectMake(0, 31, tab, 17);
     }
-    self.mini.frame = CGRectMake(10, size.height - TabsHeight - MiniHeight - 6, size.width - 20, MiniHeight);
+    self.mini.frame = CGRectMake(10, size.height - home - TabsHeight - MiniHeight - 6, size.width - 20, MiniHeight);
     self.miniStripe.frame = CGRectMake(0, 0, 10, MiniHeight);
     self.miniTitle.frame = CGRectMake(20, 6, size.width - 20 - 20 - 94, 21);
     self.miniArtist.frame = CGRectMake(20, 28, size.width - 20 - 20 - 94, 17);
@@ -607,11 +608,11 @@ static UIFont *NoteFont(void) {
 
     // Now playing. On a taller phone the cassette and the space around it grow.
     self.playing.frame = self.words.frame = self.view.bounds;
-    CGFloat extra = MAX(0, size.height - 568) / 4;
-    [self.playing viewWithTag:101].frame = CGRectMake(8, StatusBar, 44, 44);
-    [self.playing viewWithTag:102].frame = CGRectMake(size.width - 52, StatusBar, 44, 44);
-    self.playingFrom.frame = CGRectMake(56, StatusBar, size.width - 112, 44);
-    CGFloat cassetteWidth = size.width - 24, y = StatusBar + 46 + extra;
+    CGFloat extra = MAX(0, size.height - home - (statusBar - 20) - 568) / 4;
+    [self.playing viewWithTag:101].frame = CGRectMake(8, statusBar, 44, 44);
+    [self.playing viewWithTag:102].frame = CGRectMake(size.width - 52, statusBar, 44, 44);
+    self.playingFrom.frame = CGRectMake(56, statusBar, size.width - 112, 44);
+    CGFloat cassetteWidth = size.width - 24, y = statusBar + 46 + extra;
     self.cassette.frame = CGRectMake(12, y, cassetteWidth, round(cassetteWidth * 0.64));
     y += round(cassetteWidth * 0.64) + 11 + extra;
     self.songTitle.frame = CGRectMake(16, y, size.width - 32 - 80, 33);
@@ -623,24 +624,25 @@ static UIFont *NoteFont(void) {
     self.lyricsButton.frame = CGRectMake(12, y, 90, 44);
     self.heartButton.frame = CGRectMake(size.width - 12 - 110, y, 110, 44);
     self.lyricStrip.frame = CGRectMake(16, y + 46, size.width - 32, 40);
-    self.keys.frame = CGRectMake(0, size.height - KeysHeight - 8, size.width, KeysHeight);
+    self.keys.frame = CGRectMake(0, size.height - home - KeysHeight - 8, size.width, KeysHeight);
 
-    self.wordsHeader.frame = CGRectMake(12, StatusBar + 2, size.width - 24, 58);
+    self.wordsHeader.frame = CGRectMake(12, statusBar + 2, size.width - 24, 58);
     self.wordsTitle.frame = CGRectMake(16, 6, size.width - 24 - 16 - 50, 27);
     self.wordsArtist.frame = CGRectMake(16, 33, size.width - 24 - 16 - 50, 19);
     self.wordsClose.frame = CGRectMake(size.width - 24 - 48, 7, 44, 44);
-    self.wordsStripe.frame = CGRectMake(12, StatusBar + 60, size.width - 24, 9);
-    CGFloat top = StatusBar + 69;
-    self.lyricsView.frame = CGRectMake(12, top, size.width - 24, size.height - top - KeysHeight - 18);
+    self.wordsStripe.frame = CGRectMake(12, statusBar + 60, size.width - 24, 9);
+    CGFloat top = statusBar + 69;
+    self.lyricsView.frame = CGRectMake(12, top, size.width - 24, size.height - home - top - KeysHeight - 18);
     self.wordsKeys.frame = self.keys.frame;
 }
 
 - (void)layoutPage {
     CGSize size = self.view.bounds.size;
+    CGFloat statusBar = self.topInset, home = self.bottomInset;
     PLPage *page = self.host.page;
     BOOL isSearch = page.kind == PLPageSearch, canGoBack = self.host.canGoBack;
     CGFloat barHeight = isSearch && !canGoBack ? 58 : 48;
-    self.bar.frame = CGRectMake(0, StatusBar, size.width, barHeight);
+    self.bar.frame = CGRectMake(0, statusBar, size.width, barHeight);
     self.backButton.hidden = !canGoBack;
     self.backButton.frame = CGRectMake(4, 2, 44, 44);
     self.barTitle.hidden = isSearch;
@@ -652,13 +654,13 @@ static UIFont *NoteFont(void) {
     self.searchBox.hidden = !isSearch;
     self.searchBox.frame = CGRectMake(16, 6, size.width - 32, 46);
     self.searchField.frame = CGRectMake(40, 0, size.width - 32 - 48, 46);
-    CGFloat y = StatusBar + barHeight;
+    CGFloat y = statusBar + barHeight;
     self.filters.hidden = !page.filters;
     self.filters.frame = CGRectMake(0, y + 2, size.width, 38);
     if (page.filters) y += 46;
     BOOL hasMini = [PLPlayer shared].song != nil;
     self.mini.hidden = !hasMini;
-    CGFloat bottom = size.height - TabsHeight - (hasMini ? MiniHeight + 12 : 0);
+    CGFloat bottom = size.height - home - TabsHeight - (hasMini ? MiniHeight + 12 : 0);
     self.table.frame = CGRectMake(0, y, size.width, bottom - y);
 }
 
@@ -752,6 +754,7 @@ static UIFont *NoteFont(void) {
         case PLRowList: return 63;
         case PLRowAction: return 50;
         case PLRowChoice: return [row.icon isEqualToString:@"look"] ? 158 : 84;
+        case PLRowEqualizer: break;
         case PLRowNote: return HeightOfText(row.title, NoteFont(), self.view.bounds.size.width - 32) + 20;
     }
     return 50;
