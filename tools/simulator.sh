@@ -11,7 +11,7 @@ rm -rf build && mkdir -p "$app" build/screens
 device=$(xcrun simctl list devices available | grep -E 'iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
 xcrun simctl boot "$device" || true
 python3 tools/make-sound.py build/sound & sound=$!
-xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=12.0 -fobjc-arc -DPL_DEMO=1 -ISources/Core -ISources/App \
+xcrun -sdk iphonesimulator clang -arch "$(uname -m)" -mios-simulator-version-min=12.0 -fobjc-arc -DPL_DEMO=1 -ISources/Core -ISources/App \
     -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations \
     -framework AVFoundation -framework CFNetwork -framework CoreGraphics -framework CoreMedia -framework CoreText \
     -framework MediaPlayer -framework QuartzCore -framework UIKit -framework Foundation \

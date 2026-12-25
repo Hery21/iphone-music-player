@@ -10,8 +10,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   screens:
-    runs-on: macos-15
-    timeout-minutes: 25
+    runs-on: macos-15-intel # The arm64 ones were out of capacity on 2026-12-25.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: tools/simulator.sh
