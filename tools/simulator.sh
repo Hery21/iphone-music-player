@@ -35,6 +35,11 @@ for _ in $(seq 120); do
 done
 cp "$data"/Documents/*.png "$data"/Documents/report.txt build/screens/ 2>/dev/null || true
 ls -la build/screens
+# Small copies in the log, for when the artifact cannot be downloaded.
+for picture in build/screens/tall-*.png; do
+    sips -Z 600 -s format jpeg -s formatOptions 40 "$picture" --out build/small.jpg >/dev/null 2>&1 || continue
+    echo "PICTURE $(basename "$picture" .png) $(base64 -i build/small.jpg | tr -d '\n')"
+done
 grep -q 'DONE' build/screens/log.txt || { echo "The app stopped before all screens were drawn:"; head -c 4000 build/screens/log.txt; exit 1; }
 grep -E 'PASSED|FAILED|played|skipped|Saved|saved' build/screens/log.txt | cut -d']' -f2-
 ! grep -q 'FAILED' build/screens/log.txt

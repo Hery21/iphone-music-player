@@ -154,6 +154,16 @@ How it stays one app:
 
 - [x] Sleep timer
 
+### M7: Mi Band 5
+
+No firmware change: the band shows the title that iOS gives it, so the app puts lyrics or a list there. The logic is in
+`PLBand` (core), what it has to do with the player in `PLBandControl`.
+
+- [x] Lyrics in place of the title, long lines in pieces
+- [x] Choosing a list and a song with previous, play and next while paused
+- [x] The looks keep clear of the notch and fill the iPhone 13 Pro Max
+- [ ] **(phone)** Seen on the band; `Lead` and `PieceWidth` set by what was seen
+
 **Not planned:** Google sign-in, video, Opus, crossfade, equaliser, casting, podcasts, App Store.
 
 ## Risks

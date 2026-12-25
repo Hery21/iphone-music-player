@@ -64,7 +64,20 @@ static const NSInteger MenuTab = 4;
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    self.look.view.frame = self.view.bounds;
+    self.look.view.frame = self.lookFrame;
+}
+
+- (void)viewSafeAreaInsetsDidChange {
+    [super viewSafeAreaInsetsDidChange];
+    [self.view setNeedsLayout];
+}
+
+/// The looks leave 20 points for the status bar. Phones with a notch need more, and room at the bottom.
+- (CGRect)lookFrame {
+    CGRect bounds = self.view.bounds;
+    if (bounds.size.height < 780) return bounds;
+    UIEdgeInsets insets = self.view.safeAreaInsets;
+    return UIEdgeInsetsInsetRect(bounds, UIEdgeInsetsMake(MAX(0, insets.top - 20), 0, insets.bottom, 0));
 }
 
 #pragma mark - The look
@@ -94,7 +107,8 @@ static const NSInteger MenuTab = 4;
     // Only Classic can show the menu.
     if (self.isAtMenu && PLSettings.look != PLLookClassic) self.tab = 0;
     [self addChildViewController:self.look];
-    self.look.view.frame = self.view.bounds;
+    self.look.view.frame = self.lookFrame;
+    self.view.backgroundColor = palette.background;
     [self.view insertSubview:self.look.view belowSubview:self.message];
     [self.look didMoveToParentViewController:self];
     [self.look.view layoutIfNeeded];
@@ -273,7 +287,7 @@ static const NSInteger MenuTab = 4;
     CGFloat width = self.view.bounds.size.width - 40;
     self.message.text = text;
     CGSize size = [self.message sizeThatFits:CGSizeMake(width - 24, 200)];
-    self.message.frame = CGRectMake(20, 26, width, MIN(size.height, 90) + 18);
+    self.message.frame = CGRectMake(20, CGRectGetMinY(self.lookFrame) + 26, width, MIN(size.height, 90) + 18);
     self.message.alpha = 1;
     UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, text);
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(hideMessage) object:nil];

@@ -35,6 +35,10 @@ extern NSNotificationName const PLPlayerDidSkip;
 - (void)previous;
 - (void)seekTo:(double)position;
 
+/// The buttons of the lock screen, of headphones, or of a band. See PLBandControl.
+- (void)remoteMoveBy:(NSInteger)step;
+- (void)remotePlay;
+
 - (void)toggleShuffle;
 /// Off, all, one.
 - (void)changeRepeat;

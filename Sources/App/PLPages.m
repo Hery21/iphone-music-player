@@ -764,6 +764,14 @@ static PLRow *Choice(NSString *title, NSArray<NSString *> *choices, NSInteger ch
         Player().keepsPlaying = choice == 0;
         [Store() changed];
     });
+    PLRow *bandLyrics = Choice(@"Mi Band shows", @[ @"Song", @"Lyrics" ], PLSettings.bandLyrics, ^(NSInteger choice) {
+        PLSettings.bandLyrics = choice == 1;
+        [Store() changed];
+    });
+    PLRow *bandLists = Choice(@"Mi Band while paused", @[ @"Skips", @"Chooses" ], PLSettings.bandLists, ^(NSInteger choice) {
+        PLSettings.bandLists = choice == 1;
+        [Store() changed];
+    });
     PLRow *sleep = [PLRow actionWithTitle:@"Sleep timer" icon:@"clock" action:^{ [weakSelf.navigator push:[weakSelf sleepPage]]; }];
     sleep.value = Player().sleepsAfterSong ? @"After this song"
                   : Player().sleepDate     ? [NSString stringWithFormat:@"%.0f min", ceil(Player().sleepDate.timeIntervalSinceNow / 60)]
@@ -774,7 +782,7 @@ static PLRow *Choice(NSString *title, NSArray<NSString *> *choices, NSInteger ch
     PLRow *expiry = [PLRow actionWithTitle:@"App opens until" icon:@"key" action:^{ [weakSelf.navigator push:[weakSelf testPage]]; }];
     expiry.value = [weakSelf expiryTextWithTime:NO];
     PLRow *help = [PLRow actionWithTitle:@"How it works" icon:@"help" action:^{ [weakSelf.navigator push:[weakSelf helpPage]]; }];
-    return @[ look, colors, similar, sleep, saved, expiry, help ];
+    return @[ look, colors, similar, bandLyrics, bandLists, sleep, saved, expiry, help ];
 }
 
 - (PLPage *)sleepPage {
@@ -876,6 +884,7 @@ static PLRow *Choice(NSString *title, NSArray<NSString *> *choices, NSInteger ch
         [PLRow noteWithText:@"Search finds songs on this phone and on YouTube Music. A tick means that the song is on the phone and plays without the internet."],
         [PLRow noteWithText:@"Paste a YouTube link into Search to open it."],
         [PLRow noteWithText:@"Wheel and Classic: turn to move, press the middle to choose, press Menu to go back. While a song plays, turning changes the volume, and the middle shows the lyrics."],
+        [PLRow noteWithText:@"Mi Band: lyrics take the place of the song's title. To choose a song, pause, then use previous and next on the band. Play opens a list and plays a song. The lock screen and headphones do the same."],
         [PLRow noteWithText:@"Lyrics come from the song itself or from lrclib.net, and stay on the phone. Tap a line to go there."],
     ];
     return page;

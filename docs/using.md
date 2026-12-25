@@ -11,10 +11,10 @@
 
 ## Install, from the Ubuntu PC
 
-xtool must be logged in with your Apple ID, as for Vidya. Connect only the iPhone 5s, unlock it, and trust the PC.
+xtool must be logged in with your Apple ID, as for Vidya. Connect only the iPhone that gets the app, unlock it, and trust the PC.
 
 ```bash
-xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.3.0.ipa
+xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.4.0.ipa
 ```
 
 Then on the phone: Settings, General, Device Management (or Profiles), your Apple ID, Trust.
@@ -33,6 +33,17 @@ To build it yourself: `install-sdk iPhoneOS12.4` once (in `~/theos/bin`), then `
 - Settings changes between Tape, Wheel and Classic, and between dark and light.
 - Wheel: turn to move, the middle chooses, holding it shows more, Menu goes back and on a tab's first page to the next tab.
   Holding play shows the song. While a song plays, turning changes the volume, and the middle shows the lyrics.
+
+### Mi Band
+
+Off at first. Connect the band to the iPhone that runs Deck, then in Settings:
+
+- **Mi Band shows: Lyrics.** The band's music screen shows the line being sung in place of the title. Only for lyrics with times.
+- **Mi Band while paused: Chooses.** Pause, press next or previous on the band to walk through the lists, play to open one,
+  next and previous again to find a song, and play to hear it. Previous before the first song leads back to the lists.
+  Without a press for 25 seconds, the band shows the song again and play goes on with it.
+
+The lock screen, headphones and cars show and do the same, because iOS gives all of them one title and the same buttons.
 
 ## Test on the phone
 
@@ -62,6 +73,13 @@ Then Settings, App opens until, Send the report. It says how each song played. R
 - ☐ Closing and opening the app brings the song back, paused
 - ☐ After the last song from YouTube, similar ones follow
 - ☐ Sleep timer
+
+**Mi Band** (iPhone 13 Pro Max)
+
+- ☐ The whole screen is used, with nothing under the notch
+- ☐ The band's music screen shows the song's title, and its buttons work
+- ☐ Lyrics: note whether lines come late or are cut off (`Lead` in PLBandControl.m, `PieceWidth` in PLBand.m)
+- ☐ Choosing: pause, find a playlist and a song, play. Then again with the phone locked, and after a pause of ten minutes
 
 **Offline**
 

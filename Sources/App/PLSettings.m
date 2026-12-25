@@ -3,6 +3,7 @@
 NSNotificationName const PLLookDidChange = @"PLLookDidChange";
 
 static NSString *const LookKey = @"look", *const LightKey = @"light", *const SearchesKey = @"searches";
+static NSString *const BandLyricsKey = @"bandLyrics", *const BandListsKey = @"bandLists";
 
 static NSUserDefaults *Defaults(void) {
     return [NSUserDefaults standardUserDefaults];
@@ -27,6 +28,22 @@ static NSUserDefaults *Defaults(void) {
 + (void)setIsLight:(BOOL)isLight {
     [Defaults() setBool:isLight forKey:LightKey];
     [[NSNotificationCenter defaultCenter] postNotificationName:PLLookDidChange object:nil];
+}
+
++ (BOOL)bandLyrics {
+    return [Defaults() boolForKey:BandLyricsKey];
+}
+
++ (void)setBandLyrics:(BOOL)bandLyrics {
+    [Defaults() setBool:bandLyrics forKey:BandLyricsKey];
+}
+
++ (BOOL)bandLists {
+    return [Defaults() boolForKey:BandListsKey];
+}
+
++ (void)setBandLists:(BOOL)bandLists {
+    [Defaults() setBool:bandLists forKey:BandListsKey];
 }
 
 + (NSArray<NSString *> *)searches {

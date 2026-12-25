@@ -4,6 +4,7 @@
 #import <MediaPlayer/MediaPlayer.h>
 #import <UIKit/UIKit.h>
 
+#import "PLBandControl.h"
 #import "PLLibrary.h"
 #import "PLPictures.h"
 #import "PLReport.h"
@@ -55,6 +56,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
 @property (nonatomic) BOOL wasInBackground;
 @property (nonatomic) BOOL pausedByInterruption;
 @property (nonatomic, strong) UIImage *cover;
+@property (nonatomic, strong) PLBandControl *band;
 @property (nonatomic) UIBackgroundTaskIdentifier backgroundTask;
 @end
 
@@ -90,6 +92,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
     observe(AVAudioSessionRouteChangeNotification, ^(NSNotification *notification) { [weakSelf audioRouteDidChange:notification]; });
     observe(AVAudioSessionMediaServicesWereResetNotification, ^(NSNotification *notification) { [weakSelf soundSystemWasReset]; });
     [self addRemoteCommands];
+    _band = [[PLBandControl alloc] initWithPlayer:self changed:^{ [weakSelf updateNowPlaying]; }];
     return self;
 }
 
@@ -506,14 +509,30 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
         }];
     };
     MPRemoteCommandCenter *center = [MPRemoteCommandCenter sharedCommandCenter];
-    add(center.playCommand, ^(MPRemoteCommandEvent *event) { [weakSelf setPlaying:YES]; });
+    add(center.playCommand, ^(MPRemoteCommandEvent *event) { [weakSelf remotePlay]; });
     add(center.pauseCommand, ^(MPRemoteCommandEvent *event) { [weakSelf setPlaying:NO]; });
-    add(center.togglePlayPauseCommand, ^(MPRemoteCommandEvent *event) { [weakSelf toggle]; });
-    add(center.nextTrackCommand, ^(MPRemoteCommandEvent *event) { [weakSelf next]; });
-    add(center.previousTrackCommand, ^(MPRemoteCommandEvent *event) { [weakSelf previous]; });
+    add(center.togglePlayPauseCommand, ^(MPRemoteCommandEvent *event) {
+        if (weakSelf.isPlaying) return [weakSelf pause];
+        [weakSelf remotePlay];
+    });
+    add(center.nextTrackCommand, ^(MPRemoteCommandEvent *event) { [weakSelf remoteMoveBy:1]; });
+    add(center.previousTrackCommand, ^(MPRemoteCommandEvent *event) { [weakSelf remoteMoveBy:-1]; });
     add(center.changePlaybackPositionCommand, ^(MPRemoteCommandEvent *event) {
         [weakSelf seekTo:[(MPChangePlaybackPositionCommandEvent *)event positionTime]];
     });
+}
+
+- (void)remoteMoveBy:(NSInteger)step {
+    if ([self.band moveBy:step]) return;
+    if (step > 0) {
+        [self next];
+    } else {
+        [self previous];
+    }
+}
+
+- (void)remotePlay {
+    if (![self.band choose]) [self setPlaying:YES];
 }
 
 - (void)updateNowPlaying {
@@ -523,12 +542,13 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying";
         return;
     }
     NSMutableDictionary *info = [NSMutableDictionary dictionary];
-    [info setValue:song.title forKey:MPMediaItemPropertyTitle];
-    [info setValue:song.artist forKey:MPMediaItemPropertyArtist];
+    [info setValue:self.band.title ?: song.title forKey:MPMediaItemPropertyTitle];
+    [info setValue:self.band.title ? self.band.detail : song.artist forKey:MPMediaItemPropertyArtist];
     [info setValue:song.album forKey:MPMediaItemPropertyAlbumTitle];
-    info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(self.position);
     info[MPNowPlayingInfoPropertyPlaybackRate] = @(self.isPlaying && !self.isLoading ? 1 : 0);
-    if (self.duration > 0) info[MPMediaItemPropertyPlaybackDuration] = @(self.duration);
+    // While choosing, the time would be that of another song.
+    if (!self.band.isChoosing) info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(self.position);
+    if (!self.band.isChoosing && self.duration > 0) info[MPMediaItemPropertyPlaybackDuration] = @(self.duration);
     UIImage *cover = self.cover;
     if (cover) {
         info[MPMediaItemPropertyArtwork] = [[MPMediaItemArtwork alloc] initWithBoundsSize:cover.size

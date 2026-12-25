@@ -7,6 +7,7 @@ small player with a menu.
 - Songs from YouTube Music can be saved to play offline
 - Playlists that mix both, favourites, lyrics that follow the song, a sleep timer
 - Dark and light
+- Lyrics on a Mi Band, and choosing songs with its buttons
 
 **Status:** built, and its screens seen in Apple's simulator, but not yet tried on the phone.
 

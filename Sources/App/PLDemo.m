@@ -1,6 +1,7 @@
 // Draws every screen with made-up songs and saves pictures of them. Only in the simulator: see tools/simulator.sh.
 #if PL_DEMO
 
+#import <MediaPlayer/MediaPlayer.h>
 #import <UIKit/UIKit.h>
 
 #import "PLLibrary.h"
@@ -85,9 +86,45 @@ static void RunSoundTest(void) {
     });
 }
 
+/// Uses the app as a band does: with its three buttons, and seeing only the title.
+static void RunBandTest(void) {
+    PLPlayer *player = [PLPlayer shared];
+    PLStore *store = [PLStore shared];
+    [player stopPretending];
+    PLSettings.bandLyrics = PLSettings.bandLists = YES;
+    PLSong *file = PLSongMake(@"file", @"short.m4a", @"A file", @"Ann"), *stream = PLSongMake(@"youtube", @"local", @"A stream", nil);
+    [store.library addPlaylistNamed:@"Band" songs:@[ file, stream ]];
+    NSURL *lyrics = [[store folderNamed:@"Lyrics"] URLByAppendingPathComponent:@"file%3Ashort%2Em4a.lrc"];
+    [@"[00:00.00]First words\n[00:02.00]Second words" writeToURL:lyrics atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+    BOOL (^shows)(NSString *) = ^BOOL(NSString *title) {
+        return [[MPNowPlayingInfoCenter defaultCenter].nowPlayingInfo[MPMediaItemPropertyTitle] isEqual:title];
+    };
+    [player playSongs:@[ file ] startingAt:0 shuffled:NO];
+    Expect(@"the band shows the words", 15, ^BOOL { return shows(@"First words"); }, ^{
+        Expect(@"the band shows the next words", 5, ^BOOL { return shows(@"Second words"); }, ^{
+            [player pause];
+            Expect(@"the band shows the song when paused", 2, ^BOOL { return shows(@"A file"); }, ^{
+                [player remoteMoveBy:1];
+                for (NSUInteger i = 0; i < 20 && !shows(@"Band"); i++) [player remoteMoveBy:1];
+                Expect(@"the band finds a playlist", 0, ^BOOL { return shows(@"Band"); }, ^{
+                    [player remotePlay];
+                    Expect(@"the band shows its first song", 0, ^BOOL { return shows(@"1/2 A file") && !player.isPlaying; }, ^{
+                        [player remoteMoveBy:1];
+                        [player remotePlay];
+                        Expect(@"the band plays the song it chose", 15, ^BOOL { return [player.song isEqual:stream] && player.position > 0.5 && shows(@"A stream"); }, ^{
+                            PLSettings.bandLyrics = PLSettings.bandLists = NO;
+                            RunSoundTest();
+                        });
+                    });
+                });
+            });
+        });
+    });
+}
+
 /// Does the steps one after the other, with time for UIKit to draw in between.
 static void Run(NSMutableArray<void (^)(void)> *steps) {
-    if (!steps.count) return RunSoundTest();
+    if (!steps.count) return RunBandTest();
     void (^step)(void) = steps.firstObject;
     [steps removeObjectAtIndex:0];
     step();
@@ -154,6 +191,14 @@ void PLRunDemo(UIWindow *window) {
                 [root selectTab:3];
             }];
         }
+    }
+    // The whole screen, on a phone with a notch.
+    [steps addObject:^{ window.frame = UIScreen.mainScreen.bounds; }];
+    for (NSUInteger look = 0; look < 3; look++) {
+        [steps addObject:^{ PLSettings.look = (PLLookKind)look; }];
+        shoot([NSString stringWithFormat:@"tall-%lu-settings", (unsigned long)look], ^{ [root selectTab:3]; });
+        shoot([NSString stringWithFormat:@"tall-%lu-playing", (unsigned long)look], ^{ root.screen = PLScreenNowPlaying; });
+        [steps addObject:^{ root.screen = PLScreenPage; }];
     }
     Run(steps);
 }
