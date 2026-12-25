@@ -198,7 +198,8 @@ static UIImage *Draw(CGSize size, BOOL opaque, void (^draw)(CGContextRef context
 
 static UIImage *PLGradient(NSArray<UIColor *> *colors, CGFloat height) {
     UIImage *image = Draw(CGSizeMake(4, height), YES, ^(CGContextRef context) {
-        NSArray *parts = [colors valueForKey:@"CGColor"];
+        NSMutableArray *parts = [NSMutableArray array];
+        for (UIColor *color in colors) [parts addObject:(id)color.CGColor];
         CGGradientRef gradient = CGGradientCreateWithColors(NULL, (__bridge CFArrayRef)parts, NULL);
         CGContextDrawLinearGradient(context, gradient, CGPointZero, CGPointMake(0, height), 0);
         CGGradientRelease(gradient);
