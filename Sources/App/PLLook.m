@@ -122,6 +122,13 @@ UIEdgeInsets PLDemoInsets = { 20, 0, 0, 0 };
 - (void)didPickSong {
 }
 
+- (BOOL)showsSheets {
+    return NO;
+}
+
+- (void)showSheet:(PLPage *)page {
+}
+
 - (UITableViewCell *)cellForRow:(PLRow *)row at:(NSInteger)index {
     return [[UITableViewCell alloc] init];
 }

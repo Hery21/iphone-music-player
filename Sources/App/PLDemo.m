@@ -184,7 +184,11 @@ void PLRunDemo(UIWindow *window) {
             }
             if (look == PLLookTape) {
                 shoot(named(@"a-playing-next"), ^{ [root.childViewControllers.firstObject setValue:@YES forKey:@"isExpanded"]; [root.childViewControllers.firstObject.view setNeedsLayout]; });
-                [steps addObject:^{ [root.childViewControllers.firstObject setValue:@NO forKey:@"isExpanded"]; }];
+                shoot(named(@"a-playing-options"), ^{ [root upNextPage].rows[0].holdAction(); });
+                [steps addObject:^{
+                    [root closeSheet];
+                    [root.childViewControllers.firstObject setValue:@NO forKey:@"isExpanded"];
+                }];
             }
             shoot(named(@"b-lyrics"), ^{ root.screen = PLScreenLyrics; });
             shoot(named(@"c-queue"), ^{ [root openQueue]; });

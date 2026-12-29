@@ -54,6 +54,17 @@ static BOOL GiveKnown(NSString *key, void (^completion)(UIImage *)) {
     return known != nil;
 }
 
+/// Asked for a small picture, iOS may give none although there is a large one.
+static UIImage *CoverOfItem(MPMediaItem *item, CGFloat points) {
+    MPMediaItemArtwork *artwork = item.artwork;
+    if (!artwork) return nil;
+    for (NSNumber *size in @[ @(MAX(points, 100)), @300 ]) {
+        UIImage *image = [artwork imageWithSize:CGSizeMake(size.doubleValue, size.doubleValue)];
+        if (image) return image;
+    }
+    return artwork.bounds.size.width > 0 ? [artwork imageWithSize:artwork.bounds.size] : nil;
+}
+
 static UIImage *CoverInFile(NSURL *file) {
     AVURLAsset *asset = [AVURLAsset URLAssetWithURL:file options:nil];
     NSArray *items = [AVMetadataItem metadataItemsFromArray:asset.commonMetadata withKey:AVMetadataCommonKeyArtwork keySpace:AVMetadataKeySpaceCommon];
@@ -90,7 +101,7 @@ void PLLoadCover(PLSong *song, CGFloat points, void (^completion)(UIImage *image
     if (!item && !isSaved && !song.fileName) return completion(nil);
     NSURL *file = isSaved ? [store savedFileOfVideo:song.videoID extension:@"jpg"] : [store localURLOfSong:song];
     dispatch_async(Queue(), ^{
-        UIImage *image = item     ? [item.artwork imageWithSize:CGSizeMake(points, points)]
+        UIImage *image = item     ? CoverOfItem(item, points)
                          : isSaved ? [UIImage imageWithContentsOfFile:file.path]
                          : file    ? CoverInFile(file)
                                    : nil;

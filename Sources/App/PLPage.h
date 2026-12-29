@@ -97,6 +97,9 @@ extern NSNotificationName const PLPageDidChange;
 /// Called when the end of the list is in sight.
 @property (nonatomic, copy) void (^loadMore)(PLPage *page);
 
+/// What can be done with something. A look may show it over the present page instead of going to it.
+@property (nonatomic) BOOL isOptions;
+
 /// Changes with the song that plays.
 @property (nonatomic) BOOL followsPlayer;
 

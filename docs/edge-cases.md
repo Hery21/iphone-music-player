@@ -17,3 +17,5 @@ proven. OldTube's [list](https://github.com/Hery21/yt-old-idevice/blob/main/docs
 - The app has a launch picture, because without one iOS letterboxes it. A launch screen would need Xcode.
 - iOS 12's only way to change the volume is the slider inside `MPVolumeView` (expected to work on the phone).
 - A saved song's `.m4a` has the same samples as the stream: `ffmpeg` decodes both to identical sound (tested).
+- The Music app's covers: asked for 40 points, iOS 12 seems to give nothing, while 272 points worked (seen on the 5s, cause expected). Ask for
+  at least 100 and make it smaller.

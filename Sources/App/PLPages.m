@@ -578,6 +578,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
     if (index + 1 < Player().queue.upcomingItems.count) add(@"Move down", @"down", ^{ [Player() moveUpcomingFrom:index to:index + 1]; });
     add(@"Take it out", @"trash", ^{ [Player() removeUpcomingAt:index]; });
     PLPage *page = [[PLPage alloc] init];
+    page.isOptions = YES;
     page.title = song.title;
     page.rows = [[self optionRowsForSong:song] arrayByAddingObjectsFromArray:rows];
     return page;
@@ -597,6 +598,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
 
 - (PLPage *)optionsPageForSong:(PLSong *)song {
     PLPage *page = [[PLPage alloc] init];
+    page.isOptions = YES;
     page.title = song.title;
     page.rows = [self optionRowsForSong:song];
     return page;
@@ -650,6 +652,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
 
 - (PLPage *)pageToAddSong:(PLSong *)song {
     PLPage *page = [[PLPage alloc] init];
+    page.isOptions = YES;
     page.title = @"Add to a playlist";
     NSMutableArray *rows = [NSMutableArray array];
     void (^leave)(NSString *) = ^(NSString *name) {
@@ -697,6 +700,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
 
 - (PLPage *)optionsPageForPlaylist:(PLPlaylist *)playlist {
     PLPage *page = [[PLPage alloc] init];
+    page.isOptions = YES;
     page.title = playlist.name;
     NSMutableArray *online = [NSMutableArray array];
     for (PLSong *song in playlist.songs) {
@@ -727,6 +731,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
 
 - (PLPage *)optionsPageForCard:(YTCard *)card {
     PLPage *page = [[PLPage alloc] init];
+    page.isOptions = YES;
     page.title = card.title;
     page.rows = @[ [self option:@"Remove from your playlists" icon:@"trash" say:nil action:^{
         [Library() setCard:card kept:NO];

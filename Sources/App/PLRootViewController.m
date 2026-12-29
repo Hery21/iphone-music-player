@@ -16,6 +16,8 @@
 @property (nonatomic, copy) NSArray<NSMutableArray<PLPage *> *> *stacks;
 @property (nonatomic) NSInteger tab;
 @property (nonatomic, strong) PLPage *upNext;
+/// Options that are open over the page, the last one on top.
+@property (nonatomic, strong) NSMutableArray<PLPage *> *sheets;
 @property (nonatomic, strong) PLLook *look;
 @property (nonatomic, copy) NSArray *lyrics;
 @property (nonatomic, copy) NSString *lyricsNote;
@@ -35,6 +37,7 @@ static const NSInteger MenuTab = 4;
     [super viewDidLoad];
     self.pages = [[PLPages alloc] initWithNavigator:self];
     self.lyrics = @[];
+    self.sheets = [NSMutableArray array];
     self.stacks = @[
         [NSMutableArray arrayWithObject:[self.pages songsPage]], [NSMutableArray arrayWithObject:[self.pages playlistsPage]],
         [NSMutableArray arrayWithObject:[self.pages searchPage]], [NSMutableArray arrayWithObject:[self.pages settingsPage]],
@@ -71,6 +74,7 @@ static const NSInteger MenuTab = 4;
 #pragma mark - The look
 
 - (void)makeLook {
+    [self closeSheet];
     [self.look keepPlace];
     [self.look willMoveToParentViewController:nil];
     [self.look.view removeFromSuperview];
@@ -129,6 +133,7 @@ static const NSInteger MenuTab = 4;
 }
 
 - (void)selectTab:(NSInteger)tab {
+    [self closeSheet];
     NSMutableArray *stack = self.stacks[(NSUInteger)tab];
     // The present tab again: back to its first page.
     if (tab == self.tab && stack.count > 1) [stack removeObjectsInRange:NSMakeRange(1, stack.count - 1)];
@@ -166,14 +171,29 @@ static const NSInteger MenuTab = 4;
 }
 
 - (void)push:(PLPage *)page {
-    // The options of a song beside the player lead to a page.
+    if (page.isOptions && self.look.showsSheets) {
+        [self.sheets addObject:page];
+        return [self.look showSheet:page];
+    }
+    // From the options to an album, for example.
+    [self closeSheet];
     self.screen = PLScreenPage;
     [self.look keepPlace];
     [self.stacks[(NSUInteger)self.tab] addObject:page];
     [self.look showPageFrom:1];
 }
 
+- (void)closeSheet {
+    if (!self.sheets.count) return;
+    [self.sheets removeAllObjects];
+    [self.look showSheet:nil];
+}
+
 - (void)pop {
+    if (self.sheets.count) {
+        [self.sheets removeLastObject];
+        return [self.look showSheet:self.sheets.lastObject];
+    }
     if (self.canGoBack) [self goBack];
 }
 

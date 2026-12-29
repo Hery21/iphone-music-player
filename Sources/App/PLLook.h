@@ -17,6 +17,8 @@ typedef NS_ENUM(NSInteger, PLScreen) { PLScreenPage, PLScreenNowPlaying, PLScree
 @property (nonatomic, readonly) NSString *lyricsNote;
 - (void)selectTab:(NSInteger)tab;
 - (void)goBack;
+/// Closes what `showSheet:` shows.
+- (void)closeSheet;
 /// The page that leads to all tabs, for a look that has none.
 - (void)openMenu;
 @property (nonatomic, readonly) BOOL isAtMenu;
@@ -57,6 +59,10 @@ extern NSString *const PLTabIcons[4];
 /// The song went on.
 - (void)playerDidMove;
 - (void)lyricsDidChange;
+
+/// Whether options come over the page, and shows them so. Nil closes them. A look with a wheel goes to a page instead.
+- (BOOL)showsSheets;
+- (void)showSheet:(PLPage *)page;
 
 - (UITableViewCell *)cellForRow:(PLRow *)row at:(NSInteger)index;
 - (CGFloat)heightOfRow:(PLRow *)row;
