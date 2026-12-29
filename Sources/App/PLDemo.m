@@ -182,6 +182,10 @@ void PLRunDemo(UIWindow *window) {
                     [[NSNotificationCenter defaultCenter] postNotificationName:PLPlayerDidChange object:nil];
                 });
             }
+            if (look == PLLookTape) {
+                shoot(named(@"a-playing-next"), ^{ [root.childViewControllers.firstObject setValue:@YES forKey:@"isExpanded"]; [root.childViewControllers.firstObject.view setNeedsLayout]; });
+                [steps addObject:^{ [root.childViewControllers.firstObject setValue:@NO forKey:@"isExpanded"]; }];
+            }
             shoot(named(@"b-lyrics"), ^{ root.screen = PLScreenLyrics; });
             shoot(named(@"c-queue"), ^{ [root openQueue]; });
             [steps addObject:^{

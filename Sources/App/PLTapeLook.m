@@ -5,7 +5,7 @@
 #import "PLSong.h"
 #import "PLText.h"
 
-static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 78;
+static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 46;
 
 /// Fits a text into a width by lines.
 static CGFloat HeightOfText(NSString *text, UIFont *font, CGFloat width) {
@@ -57,13 +57,13 @@ static UIFont *NoteFont(void) {
 - (void)refresh {
     BOOL down = self.highlighted || self.isDown;
     self.tintColor = self.isDown ? self.palette.accentInk : self.isLit ? self.palette.accent : self.palette.ink;
-    self.imageEdgeInsets = UIEdgeInsetsMake(down ? 4 : 0, 0, down ? 4 : 8, 0);
+    self.imageEdgeInsets = UIEdgeInsetsMake(down ? 2 : 0, 0, down ? 1 : 4, 0);
     [self setNeedsDisplay];
 }
 
 - (void)drawRect:(CGRect)rect {
     BOOL down = self.highlighted || self.isDown;
-    CGFloat height = self.bounds.size.height, width = self.bounds.size.width, top = down ? 4 : 0, edge = down ? 2 : 6;
+    CGFloat height = self.bounds.size.height, width = self.bounds.size.width, top = down ? 2 : 0, edge = down ? 1 : 4;
     void (^fill)(CGFloat, CGFloat, UIColor *) = ^(CGFloat y, CGFloat bottom, UIColor *color) {
         UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, y, width, bottom - y)
                                                    byRoundingCorners:UIRectCornerBottomLeft | UIRectCornerBottomRight
@@ -123,7 +123,7 @@ static UIFont *NoteFont(void) {
     CGFloat unit = (self.bounds.size.width - 28 - 4 * 5) / 5.4, x = 14;
     for (NSUInteger i = 0; i < _keys.count; i++) {
         CGFloat width = i == 1 ? unit * 1.4 : unit;
-        _keys[i].frame = CGRectMake(x, 0, width, KeysHeight - 2);
+        _keys[i].frame = CGRectMake(x, 0, width, self.bounds.size.height);
         x += width + 5;
     }
 }
@@ -374,6 +374,8 @@ static UIFont *NoteFont(void) {
 @interface PLUpNextList : UITableView <UITableViewDataSource, UITableViewDelegate>
 @property (nonatomic, weak) PLTapeLook *look;
 @property (nonatomic, strong) PLPage *page;
+/// Called when the user moves the list up to see more of it, or pulls it down to have the cover back.
+@property (nonatomic, copy) void (^onExpand)(BOOL expand);
 @end
 
 static const CGFloat UpNextRow = 44;
@@ -420,6 +422,11 @@ static const CGFloat UpNextRow = 44;
     if (row.action) row.action();
 }
 
+- (void)scrollViewWillEndDragging:(UIScrollView *)scrollView withVelocity:(CGPoint)velocity targetContentOffset:(inout CGPoint *)target {
+    if (scrollView.contentOffset.y > 12) self.onExpand(YES);
+    if (scrollView.contentOffset.y < -36) self.onExpand(NO);
+}
+
 - (void)wasHeld:(UILongPressGestureRecognizer *)recognizer {
     if (recognizer.state != UIGestureRecognizerStateBegan) return;
     NSIndexPath *path = [self indexPathForRowAtPoint:[recognizer locationInView:self]];
@@ -453,12 +460,13 @@ static const CGFloat UpNextRow = 44;
 @property (nonatomic, strong) PLCassette *cassette;
 @property (nonatomic, strong) UILabel *songTitle;
 @property (nonatomic, strong) UILabel *songArtist;
-@property (nonatomic, copy) NSArray<UILabel *> *counter;
 @property (nonatomic, strong) PLSeekBar *seekBar;
 @property (nonatomic, strong) UIButton *lyricsButton;
 @property (nonatomic, strong) UIButton *heartButton;
 @property (nonatomic, strong) UIButton *upNextButton;
 @property (nonatomic, strong) PLUpNextList *upNext;
+/// The next songs have most of the screen, and the cover is small.
+@property (nonatomic) BOOL isExpanded;
 /// The album's cover, in place of the cassette. Without an image if the song has none.
 @property (nonatomic, strong) UIImageView *cover;
 @property (nonatomic, strong) PLSong *coverSong;
@@ -595,26 +603,13 @@ static const CGFloat UpNextRow = 44;
     self.cover.clipsToBounds = YES;
     self.cover.layer.cornerRadius = 6;
     [view addSubview:self.cover];
-    self.songTitle = [self labelIn:view font:PLTapeFont(28, PLWeightBold) color:palette.ink];
+    self.songTitle = [self labelIn:view font:PLTapeFont(25, PLWeightBold) color:palette.ink];
     self.songTitle.adjustsFontSizeToFitWidth = YES;
     self.songTitle.minimumScaleFactor = 0.65;
     self.songArtist = [self labelIn:view font:PLTapeFont(18, PLWeightMedium) color:palette.dim];
-    NSMutableArray *counter = [NSMutableArray array];
-    for (int i = 0; i < 3; i++) {
-        UILabel *digit = [self labelIn:view font:PLTapeFont(18, PLWeightBold) color:palette.ink];
-        digit.textAlignment = NSTextAlignmentCenter;
-        digit.backgroundColor = palette.paper;
-        digit.layer.borderWidth = 1;
-        digit.layer.borderColor = palette.line.CGColor;
-        digit.layer.cornerRadius = 3;
-        digit.clipsToBounds = YES;
-        digit.isAccessibilityElement = NO;
-        [counter addObject:digit];
-    }
-    self.counter = counter;
     self.seekBar = [[PLSeekBar alloc] initWithPalette:palette font:PLTapeFont(14, PLWeightMedium)];
     [view addSubview:self.seekBar];
-    self.upNextButton = [self textButton:@"Up next" icon:@"queue" action:@selector(openUpNext) in:view];
+    self.upNextButton = [self textButton:@"Up next" icon:@"up" action:@selector(toggleUpNext) in:view];
     self.upNextButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     self.lyricsButton = PLIconButton(@"lyrics", 22, @"Lyrics", self, @selector(openWords));
     self.lyricsButton.tintColor = palette.ink;
@@ -622,6 +617,8 @@ static const CGFloat UpNextRow = 44;
     self.heartButton = PLIconButton(@"heart", 22, @"Favourite", self, @selector(heartWasPressed));
     [view addSubview:self.heartButton];
     self.upNext = [[PLUpNextList alloc] initWithLook:self];
+    __weak typeof(self) weakSelf = self;
+    self.upNext.onExpand = ^(BOOL expand) { [weakSelf expandUpNext:expand]; };
     [view addSubview:self.upNext];
     self.keys = [[PLPianoKeys alloc] initWithPalette:palette];
     [view addSubview:self.keys];
@@ -678,40 +675,72 @@ static const CGFloat UpNextRow = 44;
     self.wordsClose.frame = CGRectMake(size.width - 24 - 48, 7, 44, 44);
     self.wordsStripe.frame = CGRectMake(12, statusBar + 60, size.width - 24, 9);
     CGFloat top = statusBar + 69;
-    self.lyricsView.frame = CGRectMake(12, top, size.width - 24, size.height - home - top - KeysHeight - 18);
-    self.wordsKeys.frame = self.keys.frame;
+    self.lyricsView.frame = CGRectMake(12, top, size.width - 24, size.height - home - top - KeysHeight - 20);
+    self.wordsKeys.frame = CGRectMake(0, size.height - home - KeysHeight - 10, size.width, KeysHeight);
 }
 
-/// From top to bottom: the cover or cassette, the song, the seek bar, what comes next, and the keys.
+/// From top to bottom: the cover or cassette, the song, the seek bar with the keys, and what comes next. Expanded, the song
+/// is beside a small cover, and the list has the rest.
 - (void)layoutPlaying {
     CGSize size = self.view.bounds.size;
-    CGFloat statusBar = self.topInset, keysTop = size.height - self.bottomInset - KeysHeight - 8;
+    CGFloat statusBar = self.topInset, bottom = size.height, home = self.bottomInset;
     [self.playing viewWithTag:101].frame = CGRectMake(8, statusBar, 44, 44);
     self.playingFrom.frame = CGRectMake(56, statusBar, size.width - 112, 44);
-    self.keys.frame = CGRectMake(0, keysTop, size.width, KeysHeight);
 
-    // The picture takes what is left when at least two of the next songs show.
-    static const CGFloat texts = 8 + 55 + 5, seekBar = 44, row = 44;
-    CGFloat y = statusBar + 44, space = keysTop - y - texts - seekBar - row - 2 * UpNextRow - 4;
+    static const CGFloat texts = 54, seekBar = 42, row = 40, small = 64;
+    CGFloat y = statusBar + 44, full = size.width;
     BOOL hasCover = self.cover.image != nil;
-    CGFloat height = hasCover ? MIN(space, size.width - 48) : MIN(space, round((size.width - 24) * 0.64));
-    CGFloat width = hasCover ? height : round(height / 0.64);
-    UIView *picture = hasCover ? self.cover : self.cassette;
-    picture.frame = CGRectMake(round((size.width - width) / 2), y, width, height);
+    // The large picture leaves room for more than three of the next songs.
+    CGFloat space = bottom - home - y - 6 - texts - seekBar - KeysHeight - row - 3.4 * UpNextRow;
+    CGFloat large = MIN(space, hasCover ? full - 48 : round((full - 24) * 0.64));
+    CGFloat height = self.isExpanded ? small : large, width = hasCover ? height : round(height / 0.64);
+    CGPoint middle = CGPointMake(self.isExpanded ? 16 + width / 2 : full / 2, y + height / 2);
+    self.cover.bounds = CGRectMake(0, 0, width, height);
+    self.cover.center = middle;
+    // The cassette keeps its size and is scaled, because its reels cannot follow a changing one.
+    self.cassette.bounds = CGRectMake(0, 0, round(large / 0.64), large);
+    self.cassette.center = middle;
+    self.cassette.transform = CGAffineTransformMakeScale(height / large, height / large);
     self.cover.hidden = !hasCover;
     self.cassette.hidden = hasCover;
-    y += height + 8;
-    self.songTitle.frame = CGRectMake(16, y, size.width - 32 - 80, 33);
-    self.songArtist.frame = CGRectMake(16, y + 33, size.width - 32 - 80, 22);
-    for (NSUInteger i = 0; i < 3; i++) self.counter[i].frame = CGRectMake(size.width - 16 - (3 - i) * 24 + 2, y + 14, 22, 26);
-    y += 55 + 5;
-    self.seekBar.frame = CGRectMake(16, y, size.width - 32, seekBar);
+
+    CGFloat x = self.isExpanded ? 16 + width + 12 : 16, textTop = self.isExpanded ? y + 5 : y + height + 6;
+    self.songTitle.frame = CGRectMake(x, textTop, full - x - 104, 30);
+    self.songArtist.frame = CGRectMake(x, textTop + 29, full - x - 104, 22);
+    self.lyricsButton.frame = CGRectMake(full - 98, textTop + 4, 44, 44);
+    self.heartButton.frame = CGRectMake(full - 54, textTop + 4, 44, 44);
+    y = self.isExpanded ? y + small + 6 : textTop + texts;
+    self.seekBar.frame = CGRectMake(16, y, full - 32, seekBar);
     y += seekBar;
-    self.upNextButton.frame = CGRectMake(20, y, size.width - 130, row);
-    self.lyricsButton.frame = CGRectMake(size.width - 100, y, 44, row);
-    self.heartButton.frame = CGRectMake(size.width - 54, y, 44, row);
+    self.keys.frame = CGRectMake(0, y, full, KeysHeight);
+    y += KeysHeight;
+    self.upNextButton.frame = CGRectMake(20, y, full - 40, row);
     y += row;
-    self.upNext.frame = CGRectMake(0, y, size.width, keysTop - y - 4);
+    self.upNext.frame = CGRectMake(0, y, full, bottom - y);
+    self.upNext.contentInset = UIEdgeInsetsMake(0, 0, home, 0);
+}
+
+- (void)toggleUpNext {
+    [self expandUpNext:!self.isExpanded];
+}
+
+/// Everything glides to its new place on the same screen.
+- (void)expandUpNext:(BOOL)expand {
+    if (self.isExpanded == expand) return;
+    self.isExpanded = expand;
+    self.upNextButton.accessibilityLabel = expand ? @"Up next, show less" : @"Up next, show more";
+    void (^move)(void) = ^{
+        [self layoutPlaying];
+        self.upNextButton.imageView.transform = expand ? CGAffineTransformMakeRotation(M_PI) : CGAffineTransformIdentity;
+    };
+    if (UIAccessibilityIsReduceMotionEnabled()) return move();
+    [UIView animateWithDuration:0.45
+                          delay:0
+         usingSpringWithDamping:0.88
+          initialSpringVelocity:0
+                        options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
+                     animations:move
+                     completion:nil];
 }
 
 /// Looks for the cover of the song, and shows the cassette until it is found.
@@ -861,11 +890,8 @@ static const CGFloat UpNextRow = 44;
 }
 
 - (void)closePlaying {
+    [self expandUpNext:NO];
     self.host.screen = PLScreenPage;
-}
-
-- (void)openUpNext {
-    [self.host openQueue];
 }
 
 - (void)openWords {
@@ -942,8 +968,6 @@ static const CGFloat UpNextRow = 44;
     if (self.host.screen == PLScreenLyrics) return [self.lyricsView update];
     self.cassette.progress = player.duration > 0 ? player.position / player.duration : 0;
     [self.seekBar update];
-    NSString *digits = [NSString stringWithFormat:@"%03ld", (long)player.position % 1000];
-    for (NSUInteger i = 0; i < 3; i++) self.counter[i].text = [digits substringWithRange:NSMakeRange(i, 1)];
 }
 
 - (void)lyricsDidChange {
