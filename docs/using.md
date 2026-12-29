@@ -34,6 +34,9 @@ try to install. Each phone has its own 7 days, songs and playlists.
 A free Apple ID lets the app open for 7 days. Install the same file again before then, **without deleting the app**: lists and saved
 songs should stay. The date is in the app under Settings.
 
+If the phone says "This accessory may not be supported", or `idevice_id -l` does not list it although `lsusb` does: turn the plug over, clean
+the port, restart the phone, and plug it in again, unlocked. After one failed try the PC does not ask again until then.
+
 To build it yourself: `install-sdk iPhoneOS12.4` once (in `~/theos/bin`), then `THEOS=~/theos make clean package`.
 
 ## Use
@@ -52,7 +55,8 @@ To build it yourself: `install-sdk iPhoneOS12.4` once (in `~/theos/bin`), then `
 
 **First, the questions that can sink the project**
 
-- ☐ It installs and opens. 13 Pro Max (iOS 27.2.1): installed on 2026-12-29 with xtool 1.27.0, not yet seen opening
+- ☐ It installs and opens. 13 Pro Max (iOS 27.2.1): installed on 2026-12-29 with xtool 1.27.0, not yet seen opening.
+  5s (iOS 12.5.8): the same
 - ☐ Installed again a day later: Settings, "App opens until", says that its files are from the first day
 - ☐ Songs shows your music, and a song plays
 - ☐ On the home Wi-Fi: search, tap a song, lock the phone, and leave it for five songs
