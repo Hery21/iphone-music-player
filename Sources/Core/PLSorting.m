@@ -81,6 +81,17 @@ NSArray *PLArtistsOfSongs(NSArray *songs) {
     return Groups(songs, NO);
 }
 
+NSArray *PLRandomSongs(NSArray *songs, PLSong *song, NSUInteger count) {
+    NSMutableArray *rest = [NSMutableArray arrayWithArray:songs];
+    if (song) [rest removeObject:song];
+    // Only as many as are wanted are drawn: a library can have thousands.
+    NSUInteger wanted = MIN(count, [rest count]);
+    for (NSUInteger i = 0; i < wanted; i++) {
+        [rest exchangeObjectAtIndex:i withObjectAtIndex:i + arc4random_uniform((uint32_t)([rest count] - i))];
+    }
+    return [rest subarrayWithRange:NSMakeRange(0, wanted)];
+}
+
 NSArray *PLSongsMatching(NSArray *songs, NSString *query) {
     NSMutableArray *words = [NSMutableArray array];
     for (NSString *word in [Folded(query) componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]) {

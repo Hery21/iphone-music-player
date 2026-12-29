@@ -21,6 +21,8 @@ typedef NS_ENUM(NSInteger, PLScreen) { PLScreenPage, PLScreenNowPlaying, PLScree
 - (void)openMenu;
 @property (nonatomic, readonly) BOOL isAtMenu;
 - (void)openQueue;
+/// What plays next, for a list beside the song.
+- (PLPage *)upNextPage;
 - (void)toggleFavourite;
 - (BOOL)isFavourite;
 - (void)say:(NSString *)text;

@@ -6,6 +6,10 @@
 #import "PLSong.h"
 #import "PLStore.h"
 
+#if PL_DEMO
+UIImage *PLDemoCover;
+#endif
+
 static NSCache *Cache(void) {
     static NSCache *cache;
     static dispatch_once_t once;
@@ -73,6 +77,9 @@ void PLLoadPicture(NSString *url, CGFloat points, void (^completion)(UIImage *im
 
 void PLLoadCover(PLSong *song, CGFloat points, void (^completion)(UIImage *image)) {
     if (!song) return completion(nil);
+#if PL_DEMO
+    if (PLDemoCover) return completion(PLDemoCover);
+#endif
     PLStore *store = [PLStore shared];
     BOOL isSaved = song.videoID && [store isOnPhone:song];
     if (song.videoID && !isSaved) return PLLoadPicture(song.imageURL, points, completion);

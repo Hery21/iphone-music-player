@@ -761,7 +761,7 @@ static PLRow *Choice(NSString *title, NSArray<NSString *> *choices, NSInteger ch
     PLRow *look = Choice(@"Player", @[ @"Tape", @"Wheel", @"Classic" ], PLSettings.look, ^(NSInteger choice) { PLSettings.look = choice; });
     look.icon = @"look";
     PLRow *colors = Choice(@"Colours", @[ @"Dark", @"Light" ], PLSettings.isLight, ^(NSInteger choice) { PLSettings.isLight = choice == 1; });
-    PLRow *similar = Choice(@"After the last song", @[ @"Similar songs", @"Stop" ], !Player().keepsPlaying, ^(NSInteger choice) {
+    PLRow *similar = Choice(@"After the last song", @[ @"More songs", @"Stop" ], !Player().keepsPlaying, ^(NSInteger choice) {
         Player().keepsPlaying = choice == 0;
         [Store() changed];
     });

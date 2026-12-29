@@ -1,6 +1,5 @@
 #import "PLTapeLook.h"
 
-#import "PLLyrics.h"
 #import "PLPictures.h"
 #import "PLPlayer.h"
 #import "PLSong.h"
@@ -369,6 +368,67 @@ static UIFont *NoteFont(void) {
 
 @end
 
+#pragma mark - Up next
+
+/// The songs that follow, under the one that plays.
+@interface PLUpNextList : UITableView <UITableViewDataSource, UITableViewDelegate>
+@property (nonatomic, weak) PLTapeLook *look;
+@property (nonatomic, strong) PLPage *page;
+@end
+
+static const CGFloat UpNextRow = 44;
+
+@implementation PLUpNextList {
+    NSArray *_songs;
+}
+
+- (instancetype)initWithLook:(PLTapeLook *)look {
+    self = [super initWithFrame:CGRectZero style:UITableViewStylePlain];
+    _look = look;
+    self.dataSource = self;
+    self.delegate = self;
+    self.rowHeight = UpNextRow;
+    self.backgroundColor = [UIColor clearColor];
+    self.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.indicatorStyle = look.palette.isLight ? UIScrollViewIndicatorStyleBlack : UIScrollViewIndicatorStyleWhite;
+    [self addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(wasHeld:)]];
+    return self;
+}
+
+- (void)setPage:(PLPage *)page {
+    // Playing and pausing also come here. The list stays where the user moved it unless its songs changed.
+    BOOL isSame = [[_songs valueForKey:@"songID"] isEqual:[[page.rows valueForKey:@"song"] valueForKey:@"songID"]];
+    _page = page;
+    _songs = [page.rows valueForKey:@"song"];
+    if (isSame) return;
+    [self reloadData];
+    self.contentOffset = CGPointZero;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return (NSInteger)self.page.rows.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    PLTapeCell *cell = [tableView dequeueReusableCellWithIdentifier:@"row"] ?: [[PLTapeCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"row"];
+    [cell showRow:self.page.rows[(NSUInteger)indexPath.row] look:self.look];
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    PLRow *row = self.page.rows[(NSUInteger)indexPath.row];
+    if (row.action) row.action();
+}
+
+- (void)wasHeld:(UILongPressGestureRecognizer *)recognizer {
+    if (recognizer.state != UIGestureRecognizerStateBegan) return;
+    NSIndexPath *path = [self indexPathForRowAtPoint:[recognizer locationInView:self]];
+    PLRow *row = path ? self.page.rows[(NSUInteger)path.row] : nil;
+    if (row.holdAction) row.holdAction();
+}
+
+@end
+
 #pragma mark - The look
 
 @interface PLTapeLook ()
@@ -397,7 +457,11 @@ static UIFont *NoteFont(void) {
 @property (nonatomic, strong) PLSeekBar *seekBar;
 @property (nonatomic, strong) UIButton *lyricsButton;
 @property (nonatomic, strong) UIButton *heartButton;
-@property (nonatomic, strong) UIButton *lyricStrip;
+@property (nonatomic, strong) UIButton *upNextButton;
+@property (nonatomic, strong) PLUpNextList *upNext;
+/// The album's cover, in place of the cassette. Without an image if the song has none.
+@property (nonatomic, strong) UIImageView *cover;
+@property (nonatomic, strong) PLSong *coverSong;
 @property (nonatomic, strong) PLPianoKeys *keys;
 
 @property (nonatomic, strong) UIView *words;
@@ -518,17 +582,19 @@ static UIFont *NoteFont(void) {
     view.hidden = YES;
     [self.view addSubview:view];
     UIButton *close = PLIconButton(@"down", 24, @"Close", self, @selector(closePlaying));
-    UIButton *queue = PLIconButton(@"queue", 24, @"Up next", self.host, @selector(openQueue));
-    close.tintColor = queue.tintColor = palette.ink;
+    close.tintColor = palette.ink;
     close.tag = 101;
-    queue.tag = 102;
     [view addSubview:close];
-    [view addSubview:queue];
     self.playingFrom = [self labelIn:view font:PLTapeFont(17, PLWeightSemiBold) color:palette.ink];
     self.playingFrom.textAlignment = NSTextAlignmentCenter;
     self.cassette = [[PLCassette alloc] init];
     self.cassette.side = @"A";
     [view addSubview:self.cassette];
+    self.cover = [[UIImageView alloc] init];
+    self.cover.contentMode = UIViewContentModeScaleAspectFill;
+    self.cover.clipsToBounds = YES;
+    self.cover.layer.cornerRadius = 6;
+    [view addSubview:self.cover];
     self.songTitle = [self labelIn:view font:PLTapeFont(28, PLWeightBold) color:palette.ink];
     self.songTitle.adjustsFontSizeToFitWidth = YES;
     self.songTitle.minimumScaleFactor = 0.65;
@@ -548,18 +614,15 @@ static UIFont *NoteFont(void) {
     self.counter = counter;
     self.seekBar = [[PLSeekBar alloc] initWithPalette:palette font:PLTapeFont(14, PLWeightMedium)];
     [view addSubview:self.seekBar];
-    self.lyricsButton = [self textButton:@"Lyrics" icon:@"lyrics" action:@selector(openWords) in:view];
-    self.heartButton = [self textButton:@"Favourite" icon:@"heart" action:@selector(heartWasPressed) in:view];
-    self.lyricStrip = [UIButton buttonWithType:UIButtonTypeCustom];
-    self.lyricStrip.backgroundColor = palette.paper;
-    self.lyricStrip.layer.cornerRadius = 4;
-    self.lyricStrip.titleLabel.font = PLHandFont(20);
-    self.lyricStrip.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-    self.lyricStrip.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-    self.lyricStrip.contentEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 12);
-    [self.lyricStrip setTitleColor:palette.ink forState:UIControlStateNormal];
-    [self.lyricStrip addTarget:self action:@selector(openWords) forControlEvents:UIControlEventTouchUpInside];
-    [view addSubview:self.lyricStrip];
+    self.upNextButton = [self textButton:@"Up next" icon:@"queue" action:@selector(openUpNext) in:view];
+    self.upNextButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    self.lyricsButton = PLIconButton(@"lyrics", 22, @"Lyrics", self, @selector(openWords));
+    self.lyricsButton.tintColor = palette.ink;
+    [view addSubview:self.lyricsButton];
+    self.heartButton = PLIconButton(@"heart", 22, @"Favourite", self, @selector(heartWasPressed));
+    [view addSubview:self.heartButton];
+    self.upNext = [[PLUpNextList alloc] initWithLook:self];
+    [view addSubview:self.upNext];
     self.keys = [[PLPianoKeys alloc] initWithPalette:palette];
     [view addSubview:self.keys];
     UISwipeGestureRecognizer *swipe = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(closePlaying)];
@@ -606,25 +669,8 @@ static UIFont *NoteFont(void) {
     self.miniNext.frame = CGRectMake(size.width - 20 - 46, 4, 44, 44);
     [self layoutPage];
 
-    // Now playing. On a taller phone the cassette and the space around it grow.
     self.playing.frame = self.words.frame = self.view.bounds;
-    CGFloat extra = MAX(0, size.height - home - (statusBar - 20) - 568) / 4;
-    [self.playing viewWithTag:101].frame = CGRectMake(8, statusBar, 44, 44);
-    [self.playing viewWithTag:102].frame = CGRectMake(size.width - 52, statusBar, 44, 44);
-    self.playingFrom.frame = CGRectMake(56, statusBar, size.width - 112, 44);
-    CGFloat cassetteWidth = size.width - 24, y = statusBar + 46 + extra;
-    self.cassette.frame = CGRectMake(12, y, cassetteWidth, round(cassetteWidth * 0.64));
-    y += round(cassetteWidth * 0.64) + 11 + extra;
-    self.songTitle.frame = CGRectMake(16, y, size.width - 32 - 80, 33);
-    self.songArtist.frame = CGRectMake(16, y + 33, size.width - 32 - 80, 22);
-    for (NSUInteger i = 0; i < 3; i++) self.counter[i].frame = CGRectMake(size.width - 16 - (3 - i) * 24 + 2, y + 14, 22, 26);
-    y += 60;
-    self.seekBar.frame = CGRectMake(16, y, size.width - 32, 44);
-    y += 44 + extra;
-    self.lyricsButton.frame = CGRectMake(12, y, 90, 44);
-    self.heartButton.frame = CGRectMake(size.width - 12 - 110, y, 110, 44);
-    self.lyricStrip.frame = CGRectMake(16, y + 46, size.width - 32, 40);
-    self.keys.frame = CGRectMake(0, size.height - home - KeysHeight - 8, size.width, KeysHeight);
+    [self layoutPlaying];
 
     self.wordsHeader.frame = CGRectMake(12, statusBar + 2, size.width - 24, 58);
     self.wordsTitle.frame = CGRectMake(16, 6, size.width - 24 - 16 - 50, 27);
@@ -634,6 +680,54 @@ static UIFont *NoteFont(void) {
     CGFloat top = statusBar + 69;
     self.lyricsView.frame = CGRectMake(12, top, size.width - 24, size.height - home - top - KeysHeight - 18);
     self.wordsKeys.frame = self.keys.frame;
+}
+
+/// From top to bottom: the cover or cassette, the song, the seek bar, what comes next, and the keys.
+- (void)layoutPlaying {
+    CGSize size = self.view.bounds.size;
+    CGFloat statusBar = self.topInset, keysTop = size.height - self.bottomInset - KeysHeight - 8;
+    [self.playing viewWithTag:101].frame = CGRectMake(8, statusBar, 44, 44);
+    self.playingFrom.frame = CGRectMake(56, statusBar, size.width - 112, 44);
+    self.keys.frame = CGRectMake(0, keysTop, size.width, KeysHeight);
+
+    // The picture takes what is left when at least two of the next songs show.
+    static const CGFloat texts = 8 + 55 + 5, seekBar = 44, row = 44;
+    CGFloat y = statusBar + 44, space = keysTop - y - texts - seekBar - row - 2 * UpNextRow - 4;
+    BOOL hasCover = self.cover.image != nil;
+    CGFloat height = hasCover ? MIN(space, size.width - 48) : MIN(space, round((size.width - 24) * 0.64));
+    CGFloat width = hasCover ? height : round(height / 0.64);
+    UIView *picture = hasCover ? self.cover : self.cassette;
+    picture.frame = CGRectMake(round((size.width - width) / 2), y, width, height);
+    self.cover.hidden = !hasCover;
+    self.cassette.hidden = hasCover;
+    y += height + 8;
+    self.songTitle.frame = CGRectMake(16, y, size.width - 32 - 80, 33);
+    self.songArtist.frame = CGRectMake(16, y + 33, size.width - 32 - 80, 22);
+    for (NSUInteger i = 0; i < 3; i++) self.counter[i].frame = CGRectMake(size.width - 16 - (3 - i) * 24 + 2, y + 14, 22, 26);
+    y += 55 + 5;
+    self.seekBar.frame = CGRectMake(16, y, size.width - 32, seekBar);
+    y += seekBar;
+    self.upNextButton.frame = CGRectMake(20, y, size.width - 130, row);
+    self.lyricsButton.frame = CGRectMake(size.width - 100, y, 44, row);
+    self.heartButton.frame = CGRectMake(size.width - 54, y, 44, row);
+    y += row;
+    self.upNext.frame = CGRectMake(0, y, size.width, keysTop - y - 4);
+}
+
+/// Looks for the cover of the song, and shows the cassette until it is found.
+- (void)showCover {
+    PLSong *song = [PLPlayer shared].song;
+    if ([song isEqual:self.coverSong] && (self.cover.image || !song)) return;
+    BOOL isOther = ![song isEqual:self.coverSong];
+    self.coverSong = song;
+    if (isOther) self.cover.image = nil;
+    __weak typeof(self) weakSelf = self;
+    PLLoadCover(song, self.view.bounds.size.width - 48, ^(UIImage *image) {
+        if (!image || ![song isEqual:weakSelf.coverSong]) return;
+        weakSelf.cover.image = image;
+        [weakSelf.view setNeedsLayout];
+    });
+    [self.view setNeedsLayout];
 }
 
 - (void)layoutPage {
@@ -770,6 +864,10 @@ static UIFont *NoteFont(void) {
     self.host.screen = PLScreenPage;
 }
 
+- (void)openUpNext {
+    [self.host openQueue];
+}
+
 - (void)openWords {
     self.host.screen = PLScreenLyrics;
 }
@@ -782,6 +880,7 @@ static UIFont *NoteFont(void) {
     [super showScreenAnimated:animated];
     [self.view layoutIfNeeded];
     PLScreen screen = self.host.screen;
+    if (screen == PLScreenNowPlaying) self.upNext.page = [self.host upNextPage];
     [self slide:self.playing shown:screen != PLScreenPage animated:animated];
     [self slide:self.words shown:screen == PLScreenLyrics animated:animated];
     [self playerDidMove];
@@ -825,8 +924,10 @@ static UIFont *NoteFont(void) {
     self.cassette.colors = number;
     self.cassette.title = song.title;
     self.cassette.isTurning = player.isPlaying && !player.isLoading;
+    [self showCover];
+    if (self.host.screen == PLScreenNowPlaying) self.upNext.page = [self.host upNextPage];
     BOOL isFavourite = self.host.isFavourite;
-    [self.heartButton setImage:PLIcon(isFavourite ? @"heartFull" : @"heart", 20) forState:UIControlStateNormal];
+    [self.heartButton setImage:PLIcon(isFavourite ? @"heartFull" : @"heart", 22) forState:UIControlStateNormal];
     self.heartButton.tintColor = isFavourite ? self.palette.accent : self.palette.ink;
     [self.keys update];
     [self.wordsKeys update];
@@ -843,15 +944,6 @@ static UIFont *NoteFont(void) {
     [self.seekBar update];
     NSString *digits = [NSString stringWithFormat:@"%03ld", (long)player.position % 1000];
     for (NSUInteger i = 0; i < 3; i++) self.counter[i].text = [digits substringWithRange:NSMakeRange(i, 1)];
-    NSUInteger line = PLLyricLineAt(self.host.lyrics, player.position + 0.2);
-    NSString *text = line == NSNotFound ? nil : [self.host.lyrics[line] text];
-    self.lyricStrip.hidden = line == NSNotFound;
-    if (![[self.lyricStrip titleForState:UIControlStateNormal] isEqualToString:text.length ? text : @"\u266a"]) {
-        [UIView performWithoutAnimation:^{
-            [self.lyricStrip setTitle:text.length ? text : @"\u266a" forState:UIControlStateNormal];
-            [self.lyricStrip layoutIfNeeded];
-        }];
-    }
 }
 
 - (void)lyricsDidChange {

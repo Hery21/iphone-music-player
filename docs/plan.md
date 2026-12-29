@@ -75,7 +75,7 @@ between them, and between dark and light, at once and without interrupting the s
 |---|---|---|
 | Like | A cassette deck | A click-wheel player |
 | Playlists | Tape spines with handwritten labels | A list with covers |
-| Now playing | A cassette whose reels follow the song | Cover, title and seek bar above the wheel |
+| Now playing | The album's cover, or a cassette whose reels follow the song if there is none; the next songs below (asked for by the user after trying it on the phone, 2026-12-29) | Cover, title and seek bar above the wheel |
 | Lyrics | Lined paper | The player's screen |
 | Input | Touch | The wheel moves the selection, the centre picks, Menu goes back; touching the list works too |
 | Fonts | Barlow Condensed, Patrick Hand | Archivo |

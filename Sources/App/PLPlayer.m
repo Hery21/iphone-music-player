@@ -11,6 +11,7 @@
 #import "PLQuality.h"
 #import "PLReport.h"
 #import "PLSong.h"
+#import "PLSorting.h"
 #import "PLStore.h"
 #import "PLStreamLoader.h"
 #import "PLText.h"
@@ -29,6 +30,8 @@ static const NSTimeInterval Patience = 45;
 static const NSUInteger MaxReloads = 2;
 /// After this many songs in a row that cannot be played, stop instead of trying the whole queue.
 static const NSUInteger MaxFailures = 3;
+/// How many songs follow by themselves when the queue has none left.
+static const NSUInteger MoreSongs = 25;
 
 // Undocumented, but the only way to give AVPlayer's own requests a user agent.
 static NSString *const AssetHeadersKey = @"AVURLAssetHTTPHeaderFieldsKey";
@@ -329,6 +332,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
     if (position > 0) [self seekTo:position];
     if (!self.cover) [self loadCover];
     [self changed];
+    [self extendQueue];
 }
 
 #pragma mark - Playing
@@ -399,23 +403,31 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
     [[NSNotificationCenter defaultCenter] postNotificationName:PLPlayerDidMove object:self];
 }
 
-/// Asks for the next song's address while this one plays, and for more songs if this is the last one.
+/// Asks for the next song's address while this one plays.
 - (void)prepareNext {
     self.preparedNext = YES;
-    PLSong *song = self.song, *next = self.queue.upcomingItems.firstObject;
-    if (next) {
-        // A refusal will show when it is that song's turn.
-        if (next.videoID && ![[PLStore shared] isOnPhone:next]) PLLoadStream(next.videoID, ^(PLStream *stream, NSError *error) {});
+    PLSong *next = self.queue.upcomingItems.firstObject;
+    // A refusal will show when it is that song's turn.
+    if (next.videoID && ![[PLStore shared] isOnPhone:next]) PLLoadStream(next.videoID, ^(PLStream *stream, NSError *error) {});
+}
+
+/// The last song has begun: puts more behind it, so that the user sees what comes and the music goes on. After a song from
+/// YouTube these are similar ones, otherwise any from this phone.
+- (void)extendQueue {
+    PLSong *song = self.song;
+    if (!self.keepsPlaying || self.queue.upcomingItems.count || self.queue.repeat != PLRepeatOff || self.sleepsAfterSong) return;
+    if (!song.videoID) {
+        NSArray *songs = PLRandomSongs([PLStore shared].phoneSongs, song, MoreSongs);
+        if (songs.count) [self addToEnd:songs];
         return;
     }
-    if (!self.keepsPlaying || self.queue.repeat != PLRepeatOff || !song.videoID || self.sleepsAfterSong) return;
     NSUInteger turn = self.turn;
     PLSend(YTRadioRequest(song.videoID), ^(NSData *data, NSError *error) {
         YTMusicPage *page = data ? YTMusicPageFromReply(data, &error) : nil;
         if (turn != self.turn || self.queue.upcomingItems.count) return;
         NSMutableArray *songs = [NSMutableArray array];
         for (PLSong *similar in page.songs) {
-            if (![similar isEqual:song] && songs.count < 25) [songs addObject:similar];
+            if (![similar isEqual:song] && songs.count < MoreSongs) [songs addObject:similar];
         }
         PLLog(@"%lu similar songs%@", (unsigned long)songs.count, error ? [@": " stringByAppendingString:PLDescribe(error)] : @"");
         if (songs.count) [self addToEnd:songs];

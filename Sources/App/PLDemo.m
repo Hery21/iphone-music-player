@@ -7,6 +7,7 @@
 #import "PLEqualizerTap.h"
 #import "PLLibrary.h"
 #import "PLLyrics.h"
+#import "PLPictures.h"
 #import "PLPlayer.h"
 #import "PLReport.h"
 #import "PLRootViewController.h"
@@ -170,14 +171,27 @@ void PLRunDemo(UIWindow *window) {
                 root.screen = PLScreenNowPlaying;
                 [root showLyrics:lyrics];
             });
+            if (look == PLLookTape) {
+                // With a cover, in place of the cassette.
+                shoot(named(@"a-playing-cover"), ^{
+                    PLDemoCover = PLSunset(2, 400);
+                    [[PLPlayer shared] pretendToPlay:songs at:96];
+                    root.screen = PLScreenPage;
+                    [root.childViewControllers.firstObject setValue:nil forKey:@"coverSong"];
+                    root.screen = PLScreenNowPlaying;
+                    [[NSNotificationCenter defaultCenter] postNotificationName:PLPlayerDidChange object:nil];
+                });
+            }
             shoot(named(@"b-lyrics"), ^{ root.screen = PLScreenLyrics; });
             shoot(named(@"c-queue"), ^{ [root openQueue]; });
             [steps addObject:^{
                 root.screen = PLScreenPage;
                 [root selectTab:3];
+                PLDemoCover = look == PLLookClassic && light ? PLSunset(2, 400) : nil;
             }];
         }
     }
+    // From here on, songs have covers.
     // The larger phones, each look once: iPhone 7 Plus and iPhone 13 Pro Max.
     NSArray *phones = @[ @[ @"7plus", @414, @736, @20, @0 ], @[ @"13promax", @428, @926, @47, @34 ] ];
     for (NSArray *phone in phones) {

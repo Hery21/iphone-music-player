@@ -15,6 +15,7 @@
 /// For each tab, the pages that are open, the last one on top.
 @property (nonatomic, copy) NSArray<NSMutableArray<PLPage *> *> *stacks;
 @property (nonatomic) NSInteger tab;
+@property (nonatomic, strong) PLPage *upNext;
 @property (nonatomic, strong) PLLook *look;
 @property (nonatomic, copy) NSArray *lyrics;
 @property (nonatomic, copy) NSString *lyricsNote;
@@ -165,6 +166,8 @@ static const NSInteger MenuTab = 4;
 }
 
 - (void)push:(PLPage *)page {
+    // The options of a song beside the player lead to a page.
+    self.screen = PLScreenPage;
     [self.look keepPlace];
     [self.stacks[(NSUInteger)self.tab] addObject:page];
     [self.look showPageFrom:1];
@@ -181,9 +184,15 @@ static const NSInteger MenuTab = 4;
     [self.look showPageFrom:-1];
 }
 
+- (PLPage *)upNextPage {
+    if (!_upNext) _upNext = [self.pages queuePage];
+    _upNext.reload(_upNext);
+    return _upNext;
+}
+
 - (void)openQueue {
-    if (![self.page.title isEqualToString:@"Up next"]) [self push:[self.pages queuePage]];
     self.screen = PLScreenPage;
+    if (![self.page.title isEqualToString:@"Up next"]) [self push:[self.pages queuePage]];
 }
 
 - (void)pageDidChange:(NSNotification *)notification {
@@ -208,13 +217,13 @@ static const NSInteger MenuTab = 4;
     if (screen != PLScreenPage && ![PLPlayer shared].song) return;
     if (_screen == screen) return;
     _screen = screen;
-    if (screen != PLScreenPage) [self loadLyrics];
+    if (screen == PLScreenLyrics) [self loadLyrics];
     [self.look showScreenAnimated:YES];
 }
 
 - (void)playerDidChange {
     if (![PLPlayer shared].song) self.screen = PLScreenPage;
-    if (self.screen != PLScreenPage) [self loadLyrics];
+    if (self.screen == PLScreenLyrics) [self loadLyrics];
     if (self.page.followsPlayer) {
         [self reloadPage];
         [self.look pageDidChange];

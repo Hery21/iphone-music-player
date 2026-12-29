@@ -1,5 +1,7 @@
 #import <Foundation/Foundation.h>
 
+@class PLSong;
+
 /// Songs of one album or artist.
 @interface PLGroup : NSObject {
   @private
@@ -21,6 +23,9 @@ NSArray *PLArtistsOfSongs(NSArray *songs);
 
 /// The letter to list a name under: "A" to "Z", or "#".
 NSString *PLSectionOfName(NSString *name);
+
+/// Up to `count` songs in random order, without `song`.
+NSArray *PLRandomSongs(NSArray *songs, PLSong *song, NSUInteger count);
 
 /// Songs with every word of the query in the title, artist or album. All songs if it has no words.
 NSArray *PLSongsMatching(NSArray *songs, NSString *query);

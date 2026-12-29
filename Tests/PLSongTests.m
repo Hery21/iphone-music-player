@@ -59,7 +59,24 @@ static void FindsSongs(void) {
     YTAssertEqual(Titles(PLSongsMatching(songs, @" ")), @"Caf\u00e9|Sea");
 }
 
+static void DrawsRandomSongs(void) {
+    NSArray *songs = @[ Song(@"a", nil, nil), Song(@"b", nil, nil), Song(@"c", nil, nil), Song(@"d", nil, nil) ];
+    PLSong *present = [songs objectAtIndex:1];
+    NSMutableSet *orders = [NSMutableSet set];
+    for (int i = 0; i < 100; i++) {
+        NSArray *drawn = PLRandomSongs(songs, present, 2);
+        YTAssert([drawn count] == 2 && ![drawn containsObject:present]);
+        YTAssert(![[drawn objectAtIndex:0] isEqual:[drawn objectAtIndex:1]]);
+        [orders addObject:Titles(drawn)];
+    }
+    YTAssert([orders count] == 6);
+    YTAssert([PLRandomSongs(songs, present, 25) count] == 3);
+    YTAssertEqual(PLRandomSongs(@[], nil, 5), @[]);
+    YTAssertEqual(PLRandomSongs(@[ present ], present, 5), @[]);
+}
+
 void YTRunSongTests(void) {
+    DrawsRandomSongs();
     KnowsWhereItIs();
     SurvivesTheLibraryFile();
     SortsByTitle();

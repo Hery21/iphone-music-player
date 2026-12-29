@@ -47,7 +47,7 @@ extern NSNotificationName const PLPlayerDidSkip;
 - (void)removeUpcomingAt:(NSUInteger)index;
 - (void)moveUpcomingFrom:(NSUInteger)from to:(NSUInteger)to;
 
-/// Goes on with similar songs from YouTube Music when the queue ends with a song from there.
+/// Goes on when the queue ends: with similar songs after one from YouTube Music, otherwise with any from this phone.
 @property (nonatomic) BOOL keepsPlaying;
 
 /// When playing stops by itself. Nil if it does not.
