@@ -17,6 +17,12 @@ xtool must be logged in with your Apple ID, as for Vidya. Connect only the iPhon
 xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.5.0.ipa
 ```
 
+This is only for one connected device: with an iPad or a second iPhone plugged in, name the one you mean. `idevice_id -l` lists the IDs, and
+`ideviceinfo -u <ID> -k ProductType` says which is which: iPhone6,1 or 6,2 is the 5s, iPhone14,3 the 13 Pro Max.
+
+**xtool must be 1.27.0 or later** ([releases](https://github.com/xtool-org/xtool/releases)). 1.26.0 needs a helper server, ani.sidestore.io, which
+was down on 2026-12-29: "Connection reset by peer" or "HTTP 502" at Provisioning. After updating, sign in again with `xtool auth login`.
+
 Then on the phone: Settings, General, Device Management (or Profiles), your Apple ID, Trust.
 
 ### Other iPhones
@@ -46,7 +52,7 @@ To build it yourself: `install-sdk iPhoneOS12.4` once (in `~/theos/bin`), then `
 
 **First, the questions that can sink the project**
 
-- ☐ It installs and opens
+- ☐ It installs and opens. 13 Pro Max (iOS 27.2.1): installed on 2026-12-29 with xtool 1.27.0, not yet seen opening
 - ☐ Installed again a day later: Settings, "App opens until", says that its files are from the first day
 - ☐ Songs shows your music, and a song plays
 - ☐ On the home Wi-Fi: search, tap a song, lock the phone, and leave it for five songs
