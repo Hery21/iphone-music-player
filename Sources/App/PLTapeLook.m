@@ -10,7 +10,7 @@ static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 46;
 
 #pragma mark - The look
 
-@interface PLTapeLook ()
+@interface PLTapeLook () <UIGestureRecognizerDelegate>
 @property (nonatomic, strong) UIView *bar;
 @property (nonatomic, strong) UILabel *barTitle;
 @property (nonatomic, strong) UIButton *backButton;
@@ -19,6 +19,7 @@ static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 46;
 @property (nonatomic, strong) PLFilterBar *filters;
 @property (nonatomic, strong) UIControl *mini;
 @property (nonatomic, strong) UIView *miniStripe;
+@property (nonatomic, strong) UIImageView *miniCover;
 @property (nonatomic, strong) UILabel *miniTitle;
 @property (nonatomic, strong) UILabel *miniArtist;
 @property (nonatomic, strong) UIButton *miniPlay;
@@ -132,6 +133,10 @@ static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 46;
     self.miniStripe = [[UIView alloc] init];
     self.miniStripe.userInteractionEnabled = NO;
     [self.mini addSubview:self.miniStripe];
+    self.miniCover = [[UIImageView alloc] init];
+    self.miniCover.contentMode = UIViewContentModeScaleAspectFill;
+    self.miniCover.clipsToBounds = YES;
+    [self.mini addSubview:self.miniCover];
     self.miniTitle = [self labelIn:self.mini font:PLTapeFont(18, PLWeightBold) color:nil];
     self.miniArtist = [self labelIn:self.mini font:PLTapeFont(14, PLWeightSemiBold) color:nil];
     self.miniPlay = PLIconButton(@"pause", 22, @"Pause", [PLPlayer shared], @selector(toggle));
@@ -211,9 +216,9 @@ static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 46;
     // The small picture is also the way back to the large one.
     self.cover.userInteractionEnabled = YES;
     [self.cover addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(shrinkUpNext)]];
-    UISwipeGestureRecognizer *swipe = [[UISwipeGestureRecognizer alloc] initWithTarget:self action:@selector(closePlaying)];
-    swipe.direction = UISwipeGestureRecognizerDirectionDown;
-    [view addGestureRecognizer:swipe];
+    UIPanGestureRecognizer *pull = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(playingWasPulled:)];
+    pull.delegate = self;
+    [view addGestureRecognizer:pull];
 }
 
 - (void)makeWords {
@@ -249,13 +254,19 @@ static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 46;
     }
     self.mini.frame = CGRectMake(10, size.height - home - TabsHeight - MiniHeight - 6, size.width - 20, MiniHeight);
     self.miniStripe.frame = CGRectMake(0, 0, 10, MiniHeight);
-    self.miniTitle.frame = CGRectMake(20, 6, size.width - 20 - 20 - 94, 21);
-    self.miniArtist.frame = CGRectMake(20, 28, size.width - 20 - 20 - 94, 17);
+    self.miniCover.frame = CGRectMake(0, 0, MiniHeight, MiniHeight);
+    CGFloat miniText = self.miniCover.image ? MiniHeight + 10 : 20;
+    self.miniTitle.frame = CGRectMake(miniText, 6, size.width - 20 - miniText - 94, 21);
+    self.miniArtist.frame = CGRectMake(miniText, 28, size.width - 20 - miniText - 94, 17);
     self.miniPlay.frame = CGRectMake(size.width - 20 - 90, 4, 44, 44);
     self.miniNext.frame = CGRectMake(size.width - 20 - 46, 4, 44, 44);
     [self layoutPage];
 
-    self.playing.frame = self.words.frame = self.sheet.frame = self.view.bounds;
+    // Not their frames: these views may be on their way in or out, moved by a transform.
+    for (UIView *view in @[ self.playing, self.words, self.sheet ]) {
+        view.bounds = self.view.bounds;
+        view.center = CGPointMake(size.width / 2, size.height / 2);
+    }
     [self layoutPlaying];
 
     self.wordsHeader.frame = CGRectMake(12, statusBar + 2, size.width - 24, 58);
@@ -331,22 +342,23 @@ static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 46;
     [self expandUpNext:!self.isExpanded];
 }
 
+- (void)setIsExpandedNow:(BOOL)expand {
+    self.isExpanded = expand;
+    self.upNextButton.accessibilityLabel = expand ? @"Up next, show less" : @"Up next, show more";
+    self.upNextButton.imageView.transform = expand ? CGAffineTransformMakeRotation(M_PI) : CGAffineTransformIdentity;
+    [self layoutPlaying];
+}
+
 /// Everything glides to its new place on the same screen.
 - (void)expandUpNext:(BOOL)expand {
     if (self.isExpanded == expand) return;
-    self.isExpanded = expand;
-    self.upNextButton.accessibilityLabel = expand ? @"Up next, show less" : @"Up next, show more";
-    void (^move)(void) = ^{
-        [self layoutPlaying];
-        self.upNextButton.imageView.transform = expand ? CGAffineTransformMakeRotation(M_PI) : CGAffineTransformIdentity;
-    };
-    if (UIAccessibilityIsReduceMotionEnabled()) return move();
+    if (UIAccessibilityIsReduceMotionEnabled()) return [self setIsExpandedNow:expand];
     [UIView animateWithDuration:0.45
                           delay:0
          usingSpringWithDamping:0.88
           initialSpringVelocity:0
                         options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState
-                     animations:move
+                     animations:^{ [self setIsExpandedNow:expand]; }
                      completion:nil];
 }
 
@@ -356,8 +368,13 @@ static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 46;
     if ([song isEqual:self.coverSong] && (self.cover.image || !song)) return;
     BOOL isOther = ![song isEqual:self.coverSong];
     self.coverSong = song;
-    if (isOther) self.cover.image = nil;
+    if (isOther) self.cover.image = self.miniCover.image = nil;
     __weak typeof(self) weakSelf = self;
+    PLLoadCover(song, MiniHeight, ^(UIImage *image) {
+        if (!image || ![song isEqual:weakSelf.coverSong]) return;
+        weakSelf.miniCover.image = image;
+        [weakSelf.view setNeedsLayout];
+    });
     PLLoadCover(song, self.view.bounds.size.width - 48, ^(UIImage *image) {
         if (!image || ![song isEqual:weakSelf.coverSong]) return;
         weakSelf.cover.image = image;
@@ -505,7 +522,6 @@ static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 46;
 }
 
 - (void)closePlaying {
-    [self expandUpNext:NO];
     self.host.screen = PLScreenPage;
 }
 
@@ -528,22 +544,57 @@ static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 46;
 }
 
 - (void)slide:(UIView *)view shown:(BOOL)shown animated:(BOOL)animated {
-    if (view.hidden == !shown) return;
+    BOOL isThere = !view.hidden && CGAffineTransformIsIdentity(view.transform);
+    if (shown ? isThere : view.hidden) return;
     CGAffineTransform below = CGAffineTransformMakeTranslation(0, self.view.bounds.size.height);
+    if (view.hidden) view.transform = below;
     view.hidden = NO;
-    if (shown) view.transform = below;
     void (^move)(void) = ^{ view.transform = shown ? CGAffineTransformIdentity : below; };
     void (^done)(BOOL) = ^(BOOL finished) {
         // It may have been opened again meanwhile.
         BOOL isWanted = view == self.words ? self.host.screen == PLScreenLyrics : self.host.screen != PLScreenPage;
-        view.hidden = !isWanted;
+        if (isWanted) return;
+        view.hidden = YES;
         view.transform = CGAffineTransformIdentity;
+        // The next time it begins with the large cover. Only now, so that nothing else moves while it goes away.
+        if (view == self.playing) [self setIsExpandedNow:NO];
     };
     if (!animated || UIAccessibilityIsReduceMotionEnabled()) {
         move();
         return done(YES);
     }
-    [UIView animateWithDuration:0.25 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:move completion:done];
+    [UIView animateWithDuration:0.3
+                          delay:0
+                        options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionBeginFromCurrentState
+                     animations:move
+                     completion:done];
+}
+
+/// The player follows the finger down, and goes away if it was pulled far or fast enough.
+- (void)playingWasPulled:(UIPanGestureRecognizer *)recognizer {
+    CGFloat way = MAX(0, [recognizer translationInView:self.view].y), speed = [recognizer velocityInView:self.view].y;
+    if (recognizer.state == UIGestureRecognizerStateChanged) {
+        self.playing.transform = CGAffineTransformMakeTranslation(0, way);
+        return;
+    }
+    if (recognizer.state == UIGestureRecognizerStateEnded && (way > 140 || (way > 20 && speed > 500))) return [self closePlaying];
+    if (recognizer.state == UIGestureRecognizerStateBegan || recognizer.state == UIGestureRecognizerStatePossible) return;
+    [UIView animateWithDuration:0.35
+                          delay:0
+         usingSpringWithDamping:0.85
+          initialSpringVelocity:0
+                        options:UIViewAnimationOptionAllowUserInteraction
+                     animations:^{ self.playing.transform = CGAffineTransformIdentity; }
+                     completion:nil];
+}
+
+/// Only downwards, and not where a finger moves the list or the song.
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)recognizer {
+    if (![recognizer isKindOfClass:[UIPanGestureRecognizer class]]) return YES;
+    CGPoint velocity = [(UIPanGestureRecognizer *)recognizer velocityInView:self.view];
+    CGPoint place = [recognizer locationInView:self.playing];
+    BOOL isElsewhere = CGRectContainsPoint(self.upNext.frame, place) || (!self.isExpanded && CGRectContainsPoint(self.seekBar.frame, place));
+    return velocity.y > fabs(velocity.x) && !isElsewhere;
 }
 
 - (void)playerDidChange {

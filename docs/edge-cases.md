@@ -19,3 +19,5 @@ proven. OldTube's [list](https://github.com/Hery21/yt-old-idevice/blob/main/docs
 - A saved song's `.m4a` has the same samples as the stream: `ffmpeg` decodes both to identical sound (tested).
 - The Music app's covers: asked for 40 points, iOS 12 seems to give nothing, while 272 points worked (seen on the 5s, cause expected). Ask for
   at least 100 and make it smaller.
+- Never set the `frame` of a view that has a transform, as one that slides in or out: its size becomes wrong and the movement jumps (seen on the 5s).
+  Set `bounds` and `center`. And let nothing else move at the same time.
