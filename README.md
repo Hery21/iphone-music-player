@@ -16,7 +16,7 @@ Both are in the folder [download](download), with what changed.
   with [xtool](https://github.com/xtool-org/xtool) (`xtool install Deck-iPhone.ipa`) or Sideloadly. With a free Apple ID it opens for 7 days; then install it
   again without deleting it. [More about this](docs/using.md).
 - **Android:** open the file on the phone and allow installing from this source. It is signed with a temporary key, so a later version may ask you to
-  uninstall this one first. So far it has only a plain list of songs, search and playback. [Its plan](docs/android.md).
+  uninstall this one first. So far it has the cassette look, but no saving for offline, equalizer, crossfade or the other looks. [Its plan](docs/android.md).
 
 ## What it does
 
