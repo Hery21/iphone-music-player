@@ -29,6 +29,9 @@ for name, tone in (("Alpha", 440), ("Beta", 660)):
         file.setparams((1, 2, 22050, 0, "NONE", ""))
         file.writeframes(b"".join(struct.pack("<h", int(6000 * math.sin(2 * math.pi * tone * i / 22050))) for i in range(22050 * 25)))
 P
+# A slow emulator's own home screen may stop answering. Its dialog would lie over the app.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb install -r app/build/outputs/apk/release/app-release.apk || exit 1
 adb push build/Alpha.wav build/Beta.wav /sdcard/Music/ >/dev/null
 adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null
