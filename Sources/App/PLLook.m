@@ -302,6 +302,7 @@ UIEdgeInsets PLDemoInsets = { 20, 0, 0, 0 };
     self.showsHorizontalScrollIndicator = NO;
     for (UIView *view in self.subviews) [view removeFromSuperview];
     CGFloat x = 0;
+    CGRect chosen = CGRectZero;
     for (NSUInteger i = 0; i < page.filters.count; i++) {
         BOOL isOn = (NSInteger)i == page.filter;
         UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -315,10 +316,13 @@ UIEdgeInsets PLDemoInsets = { 20, 0, 0, 0 };
         [button addTarget:self action:@selector(filterWasPicked:) forControlEvents:UIControlEventTouchUpInside];
         CGFloat width = ceil([button sizeThatFits:CGSizeZero].width) + 22;
         button.frame = CGRectMake(x, 0, width, height);
+        if (isOn) chosen = button.frame;
         x += width + 6;
         [self addSubview:button];
     }
     self.contentSize = CGSizeMake(MAX(0, x - 6), height);
+    // Bars get their size later than their keys.
+    dispatch_async(dispatch_get_main_queue(), ^{ [self scrollRectToVisible:chosen animated:NO]; });
 }
 
 - (void)filterWasPicked:(UIButton *)button {

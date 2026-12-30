@@ -8,23 +8,31 @@
 /// How many covers are kept at each side of the middle, and the space for the names below.
 static const NSInteger Sides = 6;
 static const CGFloat NamesHeight = 46;
+/// The part of a cover that is reflected on the ground.
+static const CGFloat Reflected = 0.2;
 
 /// A cover, and its reflection on the ground.
 @interface PLCoverView : UIView
+/// `ground` is the colour that the reflection fades into.
+- (instancetype)initWithGround:(UIColor *)ground;
 @property (nonatomic, strong) UIImage *image;
 @end
 
 @implementation PLCoverView {
     CALayer *_front, *_reflection;
+    CAGradientLayer *_ground;
 }
 
-- (instancetype)initWithFrame:(CGRect)frame {
-    self = [super initWithFrame:frame];
+- (instancetype)initWithGround:(UIColor *)ground {
+    self = [super initWithFrame:CGRectZero];
     self.userInteractionEnabled = NO;
     _front = [CALayer layer];
     _reflection = [CALayer layer];
     _reflection.transform = CATransform3DMakeScale(1, -1, 1);
-    for (CALayer *layer in @[ _front, _reflection ]) {
+    _reflection.contentsRect = CGRectMake(0, 1 - Reflected, 1, Reflected);
+    _ground = [CAGradientLayer layer];
+    _ground.colors = @[ (id)[ground colorWithAlphaComponent:0.6].CGColor, (id)ground.CGColor ];
+    for (CALayer *layer in @[ _front, _reflection, _ground ]) {
         layer.contentsGravity = kCAGravityResizeAspectFill;
         layer.masksToBounds = YES;
         // Smooth edges although the cover is turned.
@@ -48,8 +56,10 @@ static const CGFloat NamesHeight = 46;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     _front.frame = self.bounds;
-    _reflection.bounds = self.bounds;
-    _reflection.position = CGPointMake(size.width / 2, size.height * 1.5 + 1);
+    _reflection.bounds = CGRectMake(0, 0, size.width, size.height * Reflected);
+    _reflection.position = CGPointMake(size.width / 2, size.height * (1 + Reflected / 2));
+    // A little larger, so that nothing of the reflection shines out at its edges.
+    _ground.frame = CGRectMake(-1, size.height, size.width + 2, size.height * Reflected + 1);
     [CATransaction commit];
 }
 
@@ -62,8 +72,7 @@ static const CGFloat NamesHeight = 46;
     PLPalette *_palette;
     NSArray<PLRow *> *_rows;
     UIView *_stage;
-    /// Darkens the reflections down to the ground's colour.
-    CAGradientLayer *_ground;
+    UIColor *_color;
     /// Has nothing in it: only the user's finger and its momentum come from here.
     UIScrollView *_scroller;
     UILabel *_title, *_detail;
@@ -76,21 +85,18 @@ static const CGFloat NamesHeight = 46;
 - (instancetype)initWithPalette:(PLPalette *)palette color:(UIColor *)color {
     self = [super initWithFrame:CGRectZero];
     _palette = palette;
+    _color = color;
     _covers = [NSMutableDictionary dictionary];
     _unused = [NSMutableArray array];
     self.clipsToBounds = YES;
     self.backgroundColor = color;
     _stage = [[UIView alloc] init];
     [self addSubview:_stage];
-    _ground = [CAGradientLayer layer];
-    _ground.colors = @[ (id)[color colorWithAlphaComponent:0.62].CGColor, (id)color.CGColor ];
-    // In front of all covers, which stand at different depths.
-    _ground.zPosition = 2000;
-    [self.layer addSublayer:_ground];
     _title = PLLabel([palette fontOfSize:17 weight:PLWeightBold], palette.ink);
     _detail = PLLabel([palette fontOfSize:14 weight:PLWeightMedium], palette.dim);
     for (UILabel *label in @[ _title, _detail ]) {
         label.textAlignment = NSTextAlignmentCenter;
+        // In front of all covers, which stand at different depths.
         label.layer.zPosition = 2001;
         [self addSubview:label];
     }
@@ -113,7 +119,7 @@ static const CGFloat NamesHeight = 46;
 - (CGFloat)coverSize {
     CGSize size = self.bounds.size;
     // Below the cover: some of its reflection, and the names.
-    return MAX(40, floor(MIN(size.width * 0.56, (size.height - NamesHeight - 12) / 1.2)));
+    return MAX(40, floor(MIN(size.width * 0.56, (size.height - NamesHeight - 12) / (1 + Reflected))));
 }
 
 /// How far a finger moves for one cover.
@@ -126,18 +132,13 @@ static const CGFloat NamesHeight = 46;
     CGSize size = self.bounds.size;
     if (size.width <= 0 || CGSizeEqualToSize(size, _shownSize)) return;
     _shownSize = size;
-    CGFloat cover = [self coverSize], used = cover * 1.2 + NamesHeight, top = MAX(8, round((size.height - used) / 2));
+    CGFloat cover = [self coverSize], used = cover * (1 + Reflected) + NamesHeight, top = MAX(8, round((size.height - used) / 2));
     _stage.frame = CGRectMake(0, top, size.width, cover);
     CATransform3D view = CATransform3DIdentity;
     view.m34 = -1 / (cover * 3.2);
     _stage.layer.sublayerTransform = view;
-    _title.frame = CGRectMake(12, top + cover * 1.2, size.width - 24, 24);
-    _detail.frame = CGRectMake(12, top + cover * 1.2 + 23, size.width - 24, 19);
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    _ground.frame = CGRectMake(0, top + cover + 1, size.width, size.height - top - cover);
-    _ground.endPoint = CGPointMake(0.5, MIN(1, cover * 0.2 / MAX(1, _ground.bounds.size.height)));
-    [CATransaction commit];
+    _title.frame = CGRectMake(12, top + cover * (1 + Reflected), size.width - 24, 24);
+    _detail.frame = CGRectMake(12, top + cover * (1 + Reflected) + 23, size.width - 24, 19);
     _scroller.frame = self.bounds;
     [self clear];
     [self goTo:_selected];
@@ -189,7 +190,7 @@ static const CGFloat NamesHeight = 46;
 - (PLCoverView *)coverAt:(NSInteger)index {
     PLCoverView *view = _covers[@(index)];
     if (view) return view;
-    view = _unused.lastObject ?: [[PLCoverView alloc] init];
+    view = _unused.lastObject ?: [[PLCoverView alloc] initWithGround:_color];
     if (_unused.count) [_unused removeLastObject];
     CGFloat size = [self coverSize];
     view.bounds = CGRectMake(0, 0, size, size);

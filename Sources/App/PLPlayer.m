@@ -445,8 +445,8 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
 - (double)fadeAt:(double)position {
     double wanted = self.crossfade, duration = CMTimeGetSeconds(self.player.currentItem.duration), rest = duration - position;
     if (wanted <= 0 || self.fade > 0 || !self.isPlaying || self.sleepsAfterSong || self.queue.repeat == PLRepeatOne) return 0;
-    // At the very end, the usual way to the next song is as good.
-    if (!isfinite(duration) || rest > wanted || rest < 0.6) return 0;
+    // At the very end, the usual way to the next song is as good. Less than the half second between two looks here, so that none is missed.
+    if (!isfinite(duration) || rest > wanted || rest < 0.3) return 0;
     PLSong *next = self.queue.upcomingItems.firstObject;
     double fade = PLFadeBetween(self.song, duration, next, self.queue.shuffled, wanted);
     if (fade <= 0 || rest > fade) return 0;

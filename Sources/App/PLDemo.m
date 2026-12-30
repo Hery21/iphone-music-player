@@ -77,13 +77,16 @@ static void RunSoundTest(void) {
                 [player seekTo:16];
                 Expect(@"it goes on where the user moved to", 10, ^BOOL { return isPlaying(stream, 17); }, ^{
                     Expect(@"the queue ends", 15, ^BOOL { return !player.song && !player.isPlaying; }, ^{
-                        // The sounds last 3 seconds, so a second of it is faded.
+                        // The only sound that is long enough, 20 seconds, twice.
                         player.crossfade = 4;
-                        [player playSongs:@[ flac, stream ] startingAt:0 shuffled:NO];
-                        Expect(@"one song fades into the next, with both to be heard", 15, ^BOOL { return player.isFading && [player.song isEqual:stream]; }, ^{
-                            Expect(@"then the next one plays alone", 10, ^BOOL { return isPlaying(stream, 2) && !player.isFading; }, ^{
-                                [player pause];
-                                PLLog(@"DONE");
+                        [player playSongs:@[ stream, stream ] startingAt:0 shuffled:NO];
+                        Expect(@"a song before a fade plays", 10, ^BOOL { return isPlaying(stream, 1); }, ^{
+                            [player seekTo:14];
+                            Expect(@"it fades into the next, with both to be heard", 10, ^BOOL { return player.isFading && !player.queue.upcomingItems.count && player.position < 5; }, ^{
+                                Expect(@"then the next one plays alone", 10, ^BOOL { return isPlaying(stream, 4) && !player.isFading; }, ^{
+                                    [player pause];
+                                    PLLog(@"DONE");
+                                });
                             });
                         });
                     });
