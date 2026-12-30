@@ -27,10 +27,21 @@ get into this public repository; and songs that Apple's Music app holds are not 
   YouTube's requests and replies are a second copy of `Sources/Core/YT*.m`: **a change to one belongs in both**.
 - `android/app`: thin: screens, player, storage.
 
+## Building and installing
+
+`cd android && gradle :app:assembleRelease` makes `app/build/outputs/apk/release/app-release.apk`. It needs JDK 17 or newer and the Android SDK (`ANDROID_HOME`, API 36).
+It runs on any processor. GitHub opens and plays every pushed version in an emulator (`tools/emulator-test.sh`).
+
+- Over USB: `adb install -r app-release.apk`. Without a cable: copy the file to the phone and tap it.
+- **The key:** without one of your own the build uses the computer's debug key, which is only for trying it out. Android refuses an update signed with another key, and
+  uninstalling loses the app's data. So before saved songs matter (A3), make one key outside the repository, keep it in two places, and put `DECK_KEY_FILE`,
+  `DECK_KEY_STORE_PASSWORD`, `DECK_KEY_ALIAS` and `DECK_KEY_PASSWORD` into `~/.gradle/gradle.properties`. Raise `versionCode` with every version.
+- If it closes by itself: `adb logcat -d -b crash`. The app's own lines: `adb logcat -d -s Deck`.
+
 ## Milestones
 
 - [x] **A0 core:** queue, sorting, lyrics, YouTube's requests and replies, fades, wheel and cover motion (35 tests)
-- [ ] **A1 it plays:** own songs in a list, a player with lock screen controls, and one YouTube song from Search.
+- [ ] **A1 it plays** (built, 0.1.0)**:** own songs in a list, a player with lock screen controls, and one YouTube song from Search.
   **(phone)** Installed on the A55; five YouTube songs on the home Wi-Fi with the screen locked
 - [ ] **A2 Tape:** songs, albums, artists, playlists, search, settings, now playing with the next songs, lyrics
 - [ ] **A3 offline:** songs saved from YouTube

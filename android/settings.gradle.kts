@@ -1,15 +1,15 @@
 pluginManagement {
     repositories {
+        google()
         mavenCentral()
         gradlePluginPortal()
-        google()
     }
 }
 dependencyResolutionManagement {
     repositories {
-        mavenCentral()
         google()
+        mavenCentral()
     }
 }
 rootProject.name = "deck"
-include(":core")
+include(":core", ":app")
