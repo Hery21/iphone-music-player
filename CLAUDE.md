@@ -14,6 +14,9 @@ working on the phone. Then
   run's artifact "screens". Look at them after changing a look; add new screens to `Sources/App/PLDemo.m`.
 - `THEOS=~/theos make clean package`: builds `packages/*.ipa`. Check that the file is there. Needs the iOS 12.4 SDK.
 
+Deck for Android (Samsung A55) is in `android/`, with its plan in [docs/android.md](docs/android.md). `cd android && gradle :core:test` runs its
+tests. A change to `Sources/Core/YT*.m` belongs in `android/core` too.
+
 Rules, the same as in OldTube (`yt-old-idevice`):
 
 - Three looks, Tape, Wheel and Classic, draw the same `PLPage`s. What a page has and does goes into `PLPages`, never into a look. A
