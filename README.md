@@ -7,10 +7,10 @@ small player with a menu. A version for Android has begun.
 
 | | File | Needs |
 |---|---|---|
-| **iPhone** | [Deck-iPhone.ipa](https://github.com/Hery21/iphone-music-player/releases/latest/download/Deck-iPhone.ipa) | iOS 12 or newer, iPhone 5s or newer |
-| **Android** (early test version) | [Deck-Android.apk](https://github.com/Hery21/iphone-music-player/releases/latest/download/Deck-Android.apk) | Android 12 or newer |
+| **iPhone** | [Deck-iPhone.ipa](https://github.com/Hery21/iphone-music-player/raw/HEAD/download/Deck-iPhone.ipa) | iOS 12 or newer, iPhone 5s or newer |
+| **Android** (early test version) | [Deck-Android.apk](https://github.com/Hery21/iphone-music-player/raw/HEAD/download/Deck-Android.apk) | Android 12 or newer |
 
-All versions, with what changed: [Releases](https://github.com/Hery21/iphone-music-player/releases).
+Both are in the folder [download](download), with what changed.
 
 - **iPhone:** the file is not signed, so tapping it on the phone does not install it. Install it from a computer with your own Apple ID, for example
   with [xtool](https://github.com/xtool-org/xtool) (`xtool install Deck-iPhone.ipa`) or Sideloadly. With a free Apple ID it opens for 7 days; then install it

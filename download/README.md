@@ -1,0 +1,29 @@
+# Download Deck
+
+- iPhone: [Deck-iPhone.ipa](https://github.com/Hery21/iphone-music-player/raw/HEAD/download/Deck-iPhone.ipa)
+- Android: [Deck-Android.apk](https://github.com/Hery21/iphone-music-player/raw/HEAD/download/Deck-Android.apk)
+
+**iPhone 0.9.0** (`Deck-iPhone.ipa`, iOS 12 or newer, not signed: install it from a computer with your own Apple ID)
+
+- Crossfade between songs, 4 or 8 seconds or off
+- Cover Flow in all three looks
+- Album covers beside the songs in Wheel and Classic
+- Fixed: a crash in Tape when the last song of the queue played
+- After YouTube's robot check, the app goes on with songs on the phone
+
+Tested in Apple's simulator, not yet on a phone.
+
+**Android 0.1.0** (`Deck-Android.apk`, Android 12 or newer): a first test version
+
+- The songs on the phone, YouTube Music search and links, playback with the screen off
+- Signed with a temporary key: a later version may ask you to uninstall this one first
+
+Tested in an emulator, without YouTube, not yet on a phone.
+
+How to install: see the [README](../README.md#download).
+
+SHA-256
+```
+5f21cd4f8dfd96b6ff1b39b997a1515581b5c6b52d0ec1dc6c70ba78ecec5a4a  Deck-iPhone.ipa
+3d4fda3952d663c85bed7dca2e06a64fe52fa65b8625510ae4b347b91a4e0a2f  Deck-Android.apk
+```
