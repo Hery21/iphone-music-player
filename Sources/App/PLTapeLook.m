@@ -409,6 +409,7 @@ static const CGFloat TabsHeight = 54, MiniHeight = 52, KeysHeight = 46;
     self.mini.hidden = !hasMini;
     CGFloat bottom = size.height - home - TabsHeight - (hasMini ? MiniHeight + 12 : 0);
     self.table.frame = CGRectMake(0, y, size.width, bottom - y);
+    [self placeCovers];
 }
 
 #pragma mark - Pages

@@ -1,5 +1,6 @@
 #import "PLLook.h"
 
+#import "PLCoverFlow.h"
 #import "PLEqualizerView.h"
 #import "PLPlayer.h"
 #import "PLSong.h"
@@ -8,6 +9,7 @@ NSString *const PLTabNames[4] = { @"Songs", @"Playlists", @"Search", @"Settings"
 NSString *const PLTabIcons[4] = { @"songs", @"lists", @"search", @"gear" };
 
 @interface PLLook ()
+@property (nonatomic, strong) PLCoverFlow *coverFlow;
 @property (nonatomic, weak) id<PLHost> host;
 @property (nonatomic, strong) PLPalette *palette;
 @property (nonatomic, strong) UITableView *table;
@@ -93,11 +95,43 @@ UIEdgeInsets PLDemoInsets = { 20, 0, 0, 0 };
     CGFloat y = self.host.page.scrollFraction * self.table.contentSize.height;
     CGFloat highest = MAX(0, self.table.contentSize.height - self.table.bounds.size.height);
     [self.table setContentOffset:CGPointMake(0, MIN(y, highest)) animated:NO];
+    [self fillCovers];
 }
 
 - (void)pageDidChange {
     if (!self.searchField.isFirstResponder) self.searchField.text = self.host.page.query;
     [self.table reloadData];
+    [self fillCovers];
+}
+
+- (BOOL)showsCovers {
+    return self.host.page.kind == PLPageCovers;
+}
+
+- (UIColor *)pageColor {
+    return self.palette.background;
+}
+
+- (void)placeCovers {
+    BOOL isShown = self.showsCovers;
+    self.table.hidden = isShown;
+    if (isShown && !self.coverFlow) {
+        self.coverFlow = [[PLCoverFlow alloc] initWithPalette:self.palette color:self.pageColor];
+        __weak typeof(self) weakSelf = self;
+        self.coverFlow.onSelect = ^(NSInteger index) { weakSelf.host.page.selectedRow = index; };
+        self.coverFlow.onPick = ^(NSInteger index) { [weakSelf pickRowAt:index]; };
+        [self.table.superview insertSubview:self.coverFlow aboveSubview:self.table];
+    }
+    self.coverFlow.hidden = !isShown;
+    if (isShown) self.coverFlow.frame = self.table.frame;
+}
+
+- (void)fillCovers {
+    if (self.showsCovers) [self.coverFlow showRows:self.host.page.rows selected:self.host.page.selectedRow];
+}
+
+- (void)moveCoversTo:(NSInteger)index {
+    [self.coverFlow moveTo:index];
 }
 
 - (void)keepPlace {

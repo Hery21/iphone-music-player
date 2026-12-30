@@ -80,7 +80,20 @@ static void FindsTheSoundPlaylist(void) {
     YTAssertEqual(Sounds(@"#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"234\"\n#EXT-X-MEDIA:TYPE=SUBTITLES,URI=\"s\"\n", nil), nil);
 }
 
+static void TellsBotChecksFromSongsForAdults(void) {
+    NSString *form = @"{\"playabilityStatus\":{\"status\":\"%@\",\"reason\":\"%@\"}}";
+    NSError *error = nil;
+    YTPlayerInfoFromReply([[NSString stringWithFormat:form, @"LOGIN_REQUIRED", @"Sign in to confirm you\u2019re not a bot"] dataUsingEncoding:NSUTF8StringEncoding], &error);
+    YTAssert(YTIsBotCheck(error));
+    YTPlayerInfoFromReply([[NSString stringWithFormat:form, @"LOGIN_REQUIRED", @"Sign in to confirm your age"] dataUsingEncoding:NSUTF8StringEncoding], &error);
+    YTAssert(error && !YTIsBotCheck(error));
+    YTPlayerInfoFromReply([[NSString stringWithFormat:form, @"UNPLAYABLE", @"Not a bot"] dataUsingEncoding:NSUTF8StringEncoding], &error);
+    YTAssert(error && !YTIsBotCheck(error));
+    YTAssert(!YTIsBotCheck(nil));
+}
+
 void YTRunPlayerInfoTests(void) {
+    TellsBotChecksFromSongsForAdults();
     ReadsTheLoudness();
     FindsTheSoundPlaylist();
     ReadsThePlaylist();

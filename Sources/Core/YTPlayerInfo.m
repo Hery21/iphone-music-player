@@ -1,5 +1,6 @@
 #import "YTPlayerInfo.h"
 
+#import "YTInnerTube.h"
 #import "YTJSON.h"
 
 #include <math.h>
@@ -39,6 +40,12 @@ static NSString *OriginalAudioTrackID(NSDictionary *json) {
     return defaultTrack;
 }
 
+static const NSInteger BotCheck = 2;
+
+BOOL YTIsBotCheck(NSError *error) {
+    return [[error domain] isEqualToString:YTInnerTubeErrorDomain] && [error code] == BotCheck;
+}
+
 YTPlayerInfo *YTPlayerInfoFromReply(NSData *reply, NSError **error) {
     NSDictionary *json = YTJSONObject(reply, error);
     if (!json) return nil;
@@ -46,14 +53,21 @@ YTPlayerInfo *YTPlayerInfoFromReply(NSData *reply, NSError **error) {
     NSString *status = YTValueAt(json, @"playabilityStatus.status", [NSString class]) ?: @"Unknown status";
     NSString *playlist = YTValueAt(json, @"streamingData.hlsManifestUrl", [NSString class]);
     NSString *problem = nil;
+    BOOL isBotCheck = NO;
     if (![status isEqualToString:@"OK"]) {
         NSString *reason = YTValueAt(json, @"playabilityStatus.reason", [NSString class]);
         problem = [NSString stringWithFormat:@"%@: %@", status, reason ?: @"no reason given"];
+        // Songs for adults also want a login, but say so, and only they are refused.
+        isBotCheck = [status isEqualToString:@"LOGIN_REQUIRED"] && (!reason || [reason rangeOfString:@"bot"].length);
     } else if (!playlist) {
         problem = @"YouTube sent no HLS playlist";
     }
     if (problem) {
-        if (error) *error = YTError(problem);
+        if (error && isBotCheck) {
+            *error = [NSError errorWithDomain:YTInnerTubeErrorDomain code:BotCheck userInfo:@{ NSLocalizedDescriptionKey : problem }];
+        } else if (error) {
+            *error = YTError(problem);
+        }
         return nil;
     }
 

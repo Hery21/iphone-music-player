@@ -14,7 +14,7 @@
 xtool must be logged in with your Apple ID, as for Vidya. Connect only the iPhone 5s, unlock it, and trust the PC.
 
 ```bash
-xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.8.1.ipa
+xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.9.0.ipa
 ```
 
 This is only for one connected device: with an iPad or a second iPhone plugged in, name the one you mean. `idevice_id -l` lists the IDs, and
@@ -78,6 +78,8 @@ Then Settings, App opens until, Send the report. It says how each song played. R
 - ☐ Closing and opening the app brings the song back, paused
 - ☐ After the last song more follow: similar ones after a song from YouTube, otherwise any from the phone
 - ☐ Sleep timer
+- ☐ Crossfade (Settings): the next song begins softly while the last one ends, also with the phone locked, without a gap or crackling
+- ☐ Playing a single song from Search with the player open does not close the app (it crashed from 0.6.0 to 0.8.1)
 
 **Offline**
 
@@ -91,6 +93,7 @@ Then Settings, App opens until, Send the report. It says how each song played. R
 - ☐ Tape: the reels turn without stutter and fill as the song goes on; keys go down
 - ☐ Wheel: turning is precise when slow and quick when fast; pressing a key does not turn; usable with one thumb
 - ☐ Classic: the menu, going back with MENU, and the cover moving beside the menu
+- ☐ Cover Flow (Classic: in the menu; Tape and Wheel: Songs) moves smoothly with a finger and with the wheel
 - ☐ Changing the look while a song plays does not interrupt it
 - ☐ Now playing says the quality of a song: lossless, or its format and bitrate
 - ☐ Lyrics follow the song; tapping a line goes there

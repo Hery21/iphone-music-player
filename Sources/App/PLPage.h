@@ -61,6 +61,8 @@ typedef NS_ENUM(NSInteger, PLPageKind) {
     PLPageOpen,
     /// A field to type in, and what was found.
     PLPageSearch,
+    /// Its rows are albums, shown as a row of covers.
+    PLPageCovers,
 };
 
 /// Sent with a page as its object when its rows changed.

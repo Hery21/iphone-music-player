@@ -365,7 +365,8 @@ UIFont *PLTapeNoteFont(void) {
 @end
 
 @implementation PLUpNextList {
-    NSArray *_songs;
+    /// The page changes its own rows, so the list keeps those that it shows.
+    NSArray<PLRow *> *_rows;
 }
 
 - (instancetype)initWithLook:(PLTapeLook *)look {
@@ -384,26 +385,31 @@ UIFont *PLTapeNoteFont(void) {
 
 - (void)setPage:(PLPage *)page {
     // Playing and pausing also come here. The list stays where the user moved it unless its songs changed.
-    BOOL isSame = [[_songs valueForKey:@"songID"] isEqual:[[page.rows valueForKey:@"song"] valueForKey:@"songID"]];
+    BOOL isSame = _rows.count == page.rows.count;
+    for (NSUInteger i = 0; isSame && i < _rows.count; i++) {
+        // The note "Nothing comes after this song" has no song.
+        PLSong *before = _rows[i].song, *now = page.rows[i].song;
+        isSame = before ? [before isEqual:now] : !now;
+    }
     _page = page;
-    _songs = [page.rows valueForKey:@"song"];
+    _rows = [page.rows copy];
     if (isSame) return;
     [self reloadData];
     self.contentOffset = CGPointZero;
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return (NSInteger)self.page.rows.count;
+    return (NSInteger)_rows.count;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     PLTapeCell *cell = [tableView dequeueReusableCellWithIdentifier:@"row"] ?: [[PLTapeCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"row"];
-    [cell showRow:self.page.rows[(NSUInteger)indexPath.row] look:self.look];
+    [cell showRow:_rows[(NSUInteger)indexPath.row] look:self.look];
     return cell;
 }
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-    PLRow *row = self.page.rows[(NSUInteger)indexPath.row];
+    PLRow *row = _rows[(NSUInteger)indexPath.row];
     if (row.action) row.action();
 }
 
@@ -419,7 +425,7 @@ UIFont *PLTapeNoteFont(void) {
 - (void)wasHeld:(UILongPressGestureRecognizer *)recognizer {
     if (recognizer.state != UIGestureRecognizerStateBegan) return;
     NSIndexPath *path = [self indexPathForRowAtPoint:[recognizer locationInView:self]];
-    PLRow *row = path ? self.page.rows[(NSUInteger)path.row] : nil;
+    PLRow *row = path ? _rows[(NSUInteger)path.row] : nil;
     if (row.holdAction) row.holdAction();
 }
 

@@ -251,7 +251,7 @@ static UIFont *NoteFont(PLPalette *palette) {
 - (void)showRow:(PLRow *)row look:(PLWheelLook *)look {
     _row = row;
     _look = look;
-    BOOL isNote = row.kind == PLRowNote, isList = row.kind == PLRowList;
+    BOOL isNote = row.kind == PLRowNote, isList = row.kind == PLRowList, hasCover = isList || row.kind == PLRowSong;
     PLPalette *palette = look.palette;
     _detail.font = [palette fontOfSize:13 weight:PLWeightMedium];
     _title.text = row.title;
@@ -264,10 +264,10 @@ static UIFont *NoteFont(PLPalette *palette) {
     _button.userInteractionEnabled = row.buttonAction != nil;
     _button.accessibilityLabel = row.buttonLabel;
     [_button setImage:row.buttonIcon ? PLIcon(row.buttonIcon, 18) : nil forState:UIControlStateNormal];
-    _picture.hidden = !isList && !(row.kind == PLRowAction && look.showsIcons);
-    _picture.contentMode = isList ? UIViewContentModeScaleAspectFill : UIViewContentModeCenter;
+    _picture.hidden = !hasCover && !(row.kind == PLRowAction && look.showsIcons);
+    _picture.contentMode = hasCover ? UIViewContentModeScaleAspectFill : UIViewContentModeCenter;
     if (row.kind == PLRowAction) _picture.image = PLIcon(row.icon, 20);
-    if (isList) {
+    if (hasCover) {
         _picture.image = PLSunset(row.colors, 44);
         void (^show)(UIImage *) = ^(UIImage *image) {
             if (image && self->_row == row) self->_picture.image = image;
@@ -310,7 +310,7 @@ static UIFont *NoteFont(PLPalette *palette) {
         _playing.frame = CGRectMake(right - 14, height / 2 - 6, 12, 12);
         right -= 18;
     }
-    if (_row.kind == PLRowList) {
+    if (_row.kind == PLRowList || _row.kind == PLRowSong) {
         CGFloat size = MIN(44, height - 8);
         _picture.frame = CGRectMake(12, (height - size) / 2, size, size);
         left = 24 + size;
@@ -568,6 +568,11 @@ static UIFont *NoteFont(PLPalette *palette) {
     self.strip.hidden = !hasStrip;
     self.strip.frame = CGRectMake(0, height - StripHeight, width, StripHeight);
     self.table.frame = CGRectMake(0, y, width, height - y - (hasStrip ? StripHeight : 0));
+    [self placeCovers];
+}
+
+- (UIColor *)pageColor {
+    return self.palette.paper;
 }
 
 #pragma mark - Pages
@@ -673,6 +678,7 @@ static UIFont *NoteFont(PLPalette *palette) {
     index = MIN(MAX(index, 0), (NSInteger)page.rows.count - 1);
     NSInteger before = page.selectedRow;
     page.selectedRow = index;
+    if (self.showsCovers) return [self moveCoversTo:index];
     for (NSNumber *place in @[ @(before), @(index) ]) {
         if (place.integerValue >= (NSInteger)page.rows.count) continue;
         PLWheelCell *cell = [self.table cellForRowAtIndexPath:[self pathOfIndex:place.integerValue]];
@@ -687,6 +693,7 @@ static UIFont *NoteFont(PLPalette *palette) {
     [self.view endEditing:YES];
     if (self.host.screen == PLScreenLyrics) return [self.lyricsView scrollLines:steps];
     if (self.host.screen == PLScreenNowPlaying) return [self changeVolumeBy:steps * 0.03f];
+    if (self.showsCovers) return [self select:self.host.page.selectedRow + steps scroll:YES];
     // After scrolling with a finger, the wheel goes on where the user is looking.
     NSArray<NSIndexPath *> *visible = self.table.indexPathsForVisibleRows;
     NSInteger selected = self.host.page.selectedRow;

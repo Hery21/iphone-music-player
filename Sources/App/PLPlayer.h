@@ -50,6 +50,8 @@ extern NSNotificationName const PLPlayerDidSkip;
 /// Goes on when the queue ends: with similar songs after one from YouTube Music, otherwise with any from this phone.
 @property (nonatomic) BOOL keepsPlaying;
 
+/// How long one song fades into the next, in seconds. 0 is off.
+@property (nonatomic) double crossfade;
 /// When playing stops by itself. Nil if it does not.
 @property (nonatomic, strong) NSDate *sleepDate;
 @property (nonatomic) BOOL sleepsAfterSong;
@@ -64,6 +66,8 @@ extern NSNotificationName const PLPlayerDidSkip;
 #if PL_DEMO
 - (void)pretendToPlay:(NSArray<PLSong *> *)songs at:(double)position;
 - (void)stopPretending;
+/// Whether two songs sound together.
+- (BOOL)isFading;
 #endif
 
 @end

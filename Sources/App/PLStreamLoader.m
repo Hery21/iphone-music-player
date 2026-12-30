@@ -57,6 +57,15 @@ static NSMutableDictionary<NSString *, NSDictionary *> *Refusals(void) {
     return refusals;
 }
 
+/// YouTube took the app for a robot. For this long, in seconds, no song is asked for.
+static const NSTimeInterval BotCheckPause = 600;
+static NSDate *botCheckDate;
+static NSError *botCheckError;
+
+BOOL PLYouTubeIsRefusing(void) {
+    return botCheckDate && -botCheckDate.timeIntervalSinceNow < BotCheckPause;
+}
+
 void PLForgetStream(NSString *videoID) {
     if (videoID) [Streams() removeObjectForKey:videoID];
 }
@@ -73,6 +82,7 @@ void PLLoadStream(NSString *videoID, void (^completion)(PLStream *stream, NSErro
 #endif
     PLStream *known = Streams()[videoID];
     if (known && -known.loaded.timeIntervalSinceNow < StreamLife) return completion(known, nil);
+    if (PLYouTubeIsRefusing()) return completion(nil, botCheckError);
     NSDictionary *refusal = Refusals()[videoID];
     if (refusal && -[refusal[@"date"] timeIntervalSinceNow] < 60) return completion(nil, refusal[@"error"]);
 
@@ -81,6 +91,10 @@ void PLLoadStream(NSString *videoID, void (^completion)(PLStream *stream, NSErro
         PLSend(YTPlayerRequest(videoID, visitorData), ^(NSData *reply, NSError *error) {
             YTPlayerInfo *info = reply ? YTPlayerInfoFromReply(reply, &error) : nil;
             if (!info) {
+                if (YTIsBotCheck(error)) {
+                    botCheckDate = [NSDate date];
+                    botCheckError = error;
+                }
                 if ([error.domain isEqualToString:YTInnerTubeErrorDomain]) Refusals()[videoID] = @{ @"date" : [NSDate date], @"error" : error };
                 return completion(nil, error);
             }

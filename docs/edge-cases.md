@@ -21,3 +21,6 @@ proven. OldTube's [list](https://github.com/Hery21/yt-old-idevice/blob/main/docs
   at least 100 and make it smaller.
 - Never set the `frame` of a view that has a transform, as one that slides in or out: its size becomes wrong and the movement jumps (seen on the 5s).
   Set `bounds` and `center`. And let nothing else move at the same time.
+- `valueForKey:` on an array gives NSNull where a value is missing, and asking NSNull for another key crashes. The list of next songs did so when
+  only its note "Nothing comes after this song" was there. Compare rows one by one.
+- YouTube's robot check (LOGIN_REQUIRED, "not a bot") is about the phone's connection, not the song. Going on to the next song only asks again.

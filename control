@@ -1,6 +1,6 @@
 Package: io.github.hery21.musicplayer
 Name: Deck
-Version: 0.8.1
+Version: 0.9.0
 Architecture: iphoneos-arm
 Depends: firmware (>= 12.0)
 Maintainer: Hery21

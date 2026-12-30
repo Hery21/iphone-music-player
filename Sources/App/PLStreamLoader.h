@@ -23,3 +23,6 @@ void PLLoadStream(NSString *videoID, void (^completion)(PLStream *stream, NSErro
 
 /// Forgets a stream that no longer works, so that the next PLLoadStream asks for a new one.
 void PLForgetStream(NSString *videoID);
+
+/// Whether YouTube said a short while ago that this could be a robot. Until then PLLoadStream does not ask it again.
+BOOL PLYouTubeIsRefusing(void);

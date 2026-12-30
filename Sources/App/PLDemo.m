@@ -62,7 +62,9 @@ static void RunSoundTest(void) {
     PLStore *store = [PLStore shared];
     [player stopPretending];
     player.keepsPlaying = NO;
+    player.crossfade = 0;
     PLSong *file = PLSongMake(@"file", @"short.m4a", @"A file", nil), *stream = PLSongMake(@"youtube", @"local", @"A stream", nil);
+    PLSong *flac = PLSongMake(@"file", @"short-flac.flac", @"FLAC", nil), *alac = PLSongMake(@"file", @"short-alac.m4a", @"ALAC", nil);
     PLSong *missing = PLSongMake(@"file", @"missing.m4a", @"A missing file", nil);
     BOOL (^isPlaying)(PLSong *, double) = ^BOOL(PLSong *song, double position) { return [player.song isEqual:song] && player.position > position; };
 
@@ -74,12 +76,21 @@ static void RunSoundTest(void) {
             Expect(@"the saved song plays from the phone", 15, ^BOOL { return isPlaying(stream, 1) && fabs(player.duration - 20) < 1; }, ^{
                 [player seekTo:16];
                 Expect(@"it goes on where the user moved to", 10, ^BOOL { return isPlaying(stream, 17); }, ^{
-                    Expect(@"the queue ends", 15, ^BOOL { return !player.song && !player.isPlaying; }, ^{ PLLog(@"DONE"); });
+                    Expect(@"the queue ends", 15, ^BOOL { return !player.song && !player.isPlaying; }, ^{
+                        // The sounds last 3 seconds, so a second of it is faded.
+                        player.crossfade = 4;
+                        [player playSongs:@[ flac, stream ] startingAt:0 shuffled:NO];
+                        Expect(@"one song fades into the next, with both to be heard", 15, ^BOOL { return player.isFading && [player.song isEqual:stream]; }, ^{
+                            Expect(@"then the next one plays alone", 10, ^BOOL { return isPlaying(stream, 2) && !player.isFading; }, ^{
+                                [player pause];
+                                PLLog(@"DONE");
+                            });
+                        });
+                    });
                 });
             });
         });
     };
-    PLSong *flac = PLSongMake(@"file", @"short-flac.flac", @"FLAC", nil), *alac = PLSongMake(@"file", @"short-alac.m4a", @"ALAC", nil);
     void (^testStream)(void) = ^{
         [player playSongs:@[ file, missing, stream ] startingAt:0 shuffled:NO];
         Expect(@"a file plays", 15, ^BOOL { return isPlaying(file, 0.5); }, ^{
@@ -157,6 +168,13 @@ void PLRunDemo(UIWindow *window) {
             if (look == PLLookClassic) shoot(named(@"0-menu"), ^{ [root openMenu]; });
             shoot(named(@"1-songs"), ^{ [root selectTab:0]; });
             shoot(named(@"2-albums"), ^{ root.page.changeFilter(1); });
+            shoot(named(@"2-covers"), ^{
+                PLDemoCover = nil;
+                root.page.selectedRow = 0;
+                root.page.changeFilter(3);
+                root.page.selectedRow = 3;
+                [root.childViewControllers.firstObject performSelector:@selector(pageDidChange)];
+            });
             [steps addObject:^{ root.page.changeFilter(0); }];
             shoot(named(@"3-playlists"), ^{ [root selectTab:1]; });
             shoot(named(@"4-open"), ^{ root.page.rows[4].action(); });
@@ -189,6 +207,11 @@ void PLRunDemo(UIWindow *window) {
                     [root closeSheet];
                     [root.childViewControllers.firstObject setValue:@NO forKey:@"isExpanded"];
                 }];
+            }
+            if (look == PLLookTape) {
+                // Once made the app crash: the list below has a note and no song.
+                shoot(named(@"a-playing-last"), ^{ [[PLPlayer shared] pretendToPlay:@[ songs[1] ] at:96]; });
+                [steps addObject:^{ [[PLPlayer shared] pretendToPlay:songs at:96]; }];
             }
             shoot(named(@"b-lyrics"), ^{ root.screen = PLScreenLyrics; });
             shoot(named(@"c-queue"), ^{ [root openQueue]; });

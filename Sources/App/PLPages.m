@@ -144,6 +144,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
         [rows addObject:row];
     };
     add(@"Playlists", @"lists", 1, -1);
+    add(@"Cover Flow", @"songs", 0, 3);
     add(@"Songs", @"songs", 0, 0);
     add(@"Albums", @"songs", 0, 1);
     add(@"Artists", @"person", 0, 2);
@@ -169,7 +170,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
 - (PLPage *)songsPage {
     PLPage *page = [[PLPage alloc] init];
     page.title = @"Songs";
-    page.filters = @[ @"Songs", @"Albums", @"Artists" ];
+    page.filters = @[ @"Songs", @"Albums", @"Artists", @"Cover Flow" ];
     __weak typeof(self) weakSelf = self;
     __weak PLPage *weakPage = page;
     page.changeFilter = ^(NSInteger filter) {
@@ -187,6 +188,7 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
 - (void)fillSongsPage:(PLPage *)page {
     NSArray<PLSong *> *songs = Store().phoneSongs;
     page.shuffle = songs.count ? ^{ [Player() playSongs:songs startingAt:arc4random_uniform((uint32_t)songs.count) shuffled:YES]; } : nil;
+    page.kind = PLPagePlain;
     if (!songs.count) {
         page.letters = nil;
         page.rows = [self rowsWithoutSongs];
@@ -196,13 +198,19 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
         page.rows = [self rowsForSongs:songs];
         return SetLetters(page, [songs valueForKey:@"title"], 0);
     }
-    BOOL albums = page.filter == 1;
+    BOOL covers = page.filter == 3, albums = page.filter == 1 || covers;
     NSArray<PLGroup *> *groups = albums ? PLAlbumsOfSongs(songs) : PLArtistsOfSongs(songs);
     NSMutableArray *rows = [NSMutableArray array];
     for (PLGroup *group in groups) {
         PLRow *row = [self listRowWithTitle:group.name songs:group.songs open:^PLPage * { return [self pageForGroup:group]; }];
         if (albums) row.detail = group.detail;
         [rows addObject:row];
+    }
+    if (covers) {
+        page.letters = nil;
+        page.kind = rows.count ? PLPageCovers : PLPagePlain;
+        page.rows = rows.count ? rows : @[ [PLRow noteWithText:@"None of your songs belongs to an album."] ];
+        return;
     }
     page.rows = rows;
     SetLetters(page, [groups valueForKey:@"name"], 0);
@@ -782,7 +790,13 @@ static PLRow *Choice(NSString *title, NSArray<NSString *> *choices, NSInteger ch
     PLRow *expiry = [PLRow actionWithTitle:@"App opens until" icon:@"key" action:^{ [weakSelf.navigator push:[weakSelf testPage]]; }];
     expiry.value = [weakSelf expiryTextWithTime:NO];
     PLRow *help = [PLRow actionWithTitle:@"How it works" icon:@"help" action:^{ [weakSelf.navigator push:[weakSelf helpPage]]; }];
-    return @[ look, colors, similar, equalizer, sleep, saved, expiry, help ];
+    NSArray *fades = @[ @0, @4, @8 ];
+    NSUInteger fade = [fades indexOfObject:@(Player().crossfade)];
+    PLRow *crossfade = Choice(@"Crossfade", @[ @"Off", @"4 seconds", @"8 seconds" ], fade == NSNotFound ? 0 : (NSInteger)fade, ^(NSInteger choice) {
+        Player().crossfade = [fades[(NSUInteger)choice] doubleValue];
+        [Store() changed];
+    });
+    return @[ look, colors, similar, equalizer, crossfade, sleep, saved, expiry, help ];
 }
 
 - (PLPage *)equalizerPage {

@@ -24,6 +24,9 @@ double YTVolumeForLoudness(double loudness);
 /// If YouTube refuses the song, `error` holds its reason.
 YTPlayerInfo *YTPlayerInfoFromReply(NSData *reply, NSError **error);
 
+/// Whether YouTube took the app for a robot. It then refuses every song for a while, so asking for others is of no use.
+BOOL YTIsBotCheck(NSError *error);
+
 /// The address of the playlist with only sound (AAC), found in the HLS master playlist from `masterURL`.
 /// Nil if there is none. `audioTrackID` is preferred if there are several languages.
 NSURL *YTSoundPlaylistURL(NSString *master, NSURL *masterURL, NSString *audioTrackID);

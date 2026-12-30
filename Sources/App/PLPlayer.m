@@ -6,6 +6,7 @@
 
 #import "PLEqualizer.h"
 #import "PLEqualizerTap.h"
+#import "PLFade.h"
 #import "PLLibrary.h"
 #import "PLPictures.h"
 #import "PLQuality.h"
@@ -35,10 +36,19 @@ static const NSUInteger MoreSongs = 25;
 
 // Undocumented, but the only way to give AVPlayer's own requests a user agent.
 static NSString *const AssetHeadersKey = @"AVURLAssetHTTPHeaderFieldsKey";
-static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = @"equalizer";
+static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = @"equalizer", *const CrossfadeKey = @"crossfade";
 
 @interface PLPlayer ()
 @property (nonatomic, strong) AVPlayer *player;
+/// The two take turns, so that a song can begin while the one before it ends.
+@property (nonatomic, strong) AVPlayer *otherPlayer;
+/// The volume of the song when it is not fading, and of the one that ends.
+@property (nonatomic) double volume;
+@property (nonatomic) double endingVolume;
+/// How long the present fade takes. 0 if there is none.
+@property (nonatomic) double fade;
+@property (nonatomic, strong) NSDate *fadeDate;
+@property (nonatomic, strong) NSTimer *fadeTimer;
 @property (nonatomic, strong) PLQueue *queue;
 @property (nonatomic) BOOL isPlaying;
 @property (nonatomic) double position;
@@ -77,17 +87,15 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
 - (instancetype)init {
     self = [super init];
     if (!self) return nil;
-    [[NSUserDefaults standardUserDefaults] registerDefaults:@{ KeepsPlayingKey : @YES }];
+    [[NSUserDefaults standardUserDefaults] registerDefaults:@{ KeepsPlayingKey : @YES, CrossfadeKey : @4 }];
     NSArray *gains = [[NSUserDefaults standardUserDefaults] arrayForKey:EqualizerKey];
     _equalizer = gains.count == PLEqualizerBands ? gains : PLEqualizerGainsOfPreset(@"Off");
     PLTapSetGains(_equalizer);
-    _player = [[AVPlayer alloc] init];
+    _player = [self makePlayer];
+    _otherPlayer = [self makePlayer];
+    _volume = 1;
     _backgroundTask = UIBackgroundTaskInvalid;
-    [_player addObserver:self forKeyPath:@"currentItem.status" options:0 context:NULL];
     __weak typeof(self) weakSelf = self;
-    [_player addPeriodicTimeObserverForInterval:CMTimeMake(1, 2)
-                                          queue:dispatch_get_main_queue()
-                                     usingBlock:^(CMTime time) { [weakSelf timeIs:CMTimeGetSeconds(time)]; }];
     [NSTimer scheduledTimerWithTimeInterval:5 repeats:YES block:^(NSTimer *timer) { [weakSelf checkClock]; }];
     // AVFoundation may send these on any thread.
     void (^observe)(NSNotificationName, void (^)(NSNotification *)) = ^(NSNotificationName name, void (^block)(NSNotification *)) {
@@ -101,6 +109,19 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
     observe(AVAudioSessionMediaServicesWereResetNotification, ^(NSNotification *notification) { [weakSelf soundSystemWasReset]; });
     [self addRemoteCommands];
     return self;
+}
+
+- (AVPlayer *)makePlayer {
+    AVPlayer *player = [[AVPlayer alloc] init];
+    [player addObserver:self forKeyPath:@"currentItem.status" options:0 context:NULL];
+    __weak typeof(self) weakSelf = self;
+    __weak AVPlayer *weakPlayer = player;
+    [player addPeriodicTimeObserverForInterval:CMTimeMake(1, 2)
+                                         queue:dispatch_get_main_queue()
+                                    usingBlock:^(CMTime time) {
+                                        if (weakPlayer && weakPlayer == weakSelf.player) [weakSelf timeIs:CMTimeGetSeconds(time)];
+                                    }];
+    return player;
 }
 
 - (PLSong *)song {
@@ -203,6 +224,14 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
     [[NSUserDefaults standardUserDefaults] setBool:keepsPlaying forKey:KeepsPlayingKey];
 }
 
+- (double)crossfade {
+    return [[NSUserDefaults standardUserDefaults] doubleForKey:CrossfadeKey];
+}
+
+- (void)setCrossfade:(double)crossfade {
+    [[NSUserDefaults standardUserDefaults] setDouble:crossfade forKey:CrossfadeKey];
+}
+
 - (void)setEqualizer:(NSArray<NSNumber *> *)equalizer {
     _equalizer = [equalizer copy];
     [[NSUserDefaults standardUserDefaults] setObject:_equalizer forKey:EqualizerKey];
@@ -227,6 +256,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
 #pragma mark - Beginning a song
 
 - (void)beginSongAt:(double)position {
+    [self endFade];
     self.turn++;
     self.isOpen = NO;
     self.fallback = nil;
@@ -270,7 +300,8 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
     [self beginBackgroundTask];
     NSURL *file = [[PLStore shared] localURLOfSong:song];
     if (file) {
-        self.player.volume = (float)YTVolumeForLoudness(song.loudness);
+        self.volume = YTVolumeForLoudness(song.loudness);
+        [self setVolumes];
         [self openURL:file source:@"on this phone"];
         return [self readQualityOf:(AVURLAsset *)self.player.currentItem.asset];
     }
@@ -285,7 +316,8 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
     PLLoadStream(song.videoID, ^(PLStream *stream, NSError *error) {
         if (turn != self.turn) return;
         if (!stream) return [self failWithText:PLDescribe(error)];
-        self.player.volume = (float)YTVolumeForLoudness(stream.loudness);
+        self.volume = YTVolumeForLoudness(stream.loudness);
+        [self setVolumes];
         self.fallback = stream.sound ? stream.master : nil;
         // The parts of a stream do not say how they are encoded, but YouTube did. It is the AAC sound in both playlists.
         self.quality = PLQualityText('aac ', stream.sound ? stream.bitsPerSecond : 0, 0, 0);
@@ -351,6 +383,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
     self.isPlaying = playing;
     self.lastProgress = [NSDate date];
     if (!playing) {
+        [self endFade];
         [self.player pause];
     } else if (!self.isOpen) {
         [self openSong];
@@ -371,6 +404,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
 
 - (void)seekTo:(double)position {
     if (!self.song) return;
+    [self endFade];
     position = MAX(0, self.duration > 0 ? MIN(position, self.duration - 1) : position);
     self.position = position;
     self.lastProgress = [NSDate date];
@@ -400,8 +434,71 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
     self.position = position;
     if ([UIApplication sharedApplication].applicationState == UIApplicationStateBackground) self.wasInBackground = YES;
     if (position > 10 && !self.preparedNext) [self prepareNext];
+    double fade = [self fadeAt:position];
+    if (fade > 0) return [self fadeIntoNextSong:fade];
     [[NSNotificationCenter defaultCenter] postNotificationName:PLPlayerDidMove object:self];
 }
+
+#pragma mark - Crossfade
+
+/// How long to fade into the next song from here, or 0 if it is not yet time or not possible.
+- (double)fadeAt:(double)position {
+    double wanted = self.crossfade, duration = CMTimeGetSeconds(self.player.currentItem.duration), rest = duration - position;
+    if (wanted <= 0 || self.fade > 0 || !self.isPlaying || self.sleepsAfterSong || self.queue.repeat == PLRepeatOne) return 0;
+    // At the very end, the usual way to the next song is as good.
+    if (!isfinite(duration) || rest > wanted || rest < 0.6) return 0;
+    PLSong *next = self.queue.upcomingItems.firstObject;
+    double fade = PLFadeBetween(self.song, duration, next, self.queue.shuffled, wanted);
+    if (fade <= 0 || rest > fade) return 0;
+    BOOL isThere = [[PLStore shared] localURLOfSong:next] || (next.videoID && !PLYouTubeIsRefusing());
+    return isThere ? rest : 0;
+}
+
+/// The present song plays on to its end by itself, ever softer, while the next one is already the player's song.
+- (void)fadeIntoNextSong:(double)fade {
+    [self songDidFinish:@"faded into the next"];
+    AVPlayer *ending = self.player;
+    self.endingVolume = self.volume;
+    self.player = self.otherPlayer;
+    self.otherPlayer = ending;
+    [self.queue advance];
+    [self beginSongAt:0];
+    if (!self.isPlaying) return [ending replaceCurrentItemWithPlayerItem:nil];
+    self.fade = fade;
+    self.fadeDate = [NSDate date];
+    [self setVolumes];
+    __weak typeof(self) weakSelf = self;
+    self.fadeTimer = [NSTimer timerWithTimeInterval:0.05 repeats:YES block:^(NSTimer *timer) { [weakSelf setVolumes]; }];
+    // Also while the user scrolls.
+    [[NSRunLoop mainRunLoop] addTimer:self.fadeTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)setVolumes {
+    if (self.fade <= 0) {
+        self.player.volume = (float)self.volume;
+        return;
+    }
+    // A stream may take a moment to begin, and then fades in from there.
+    BOOL isReady = self.player.currentItem.status == AVPlayerItemStatusReadyToPlay;
+    double played = isReady ? CMTimeGetSeconds(self.player.currentTime) : 0;
+    double rest = self.fade + self.fadeDate.timeIntervalSinceNow;
+    self.player.volume = (float)(self.volume * PLFadeGain(played, self.fade));
+    self.otherPlayer.volume = (float)(self.endingVolume * PLFadeGain(rest, self.fade));
+    if (rest <= 0 && self.otherPlayer.currentItem) [self.otherPlayer replaceCurrentItemWithPlayerItem:nil];
+    if (rest <= 0 && played >= self.fade) [self endFade];
+}
+
+/// The present song is heard in full, and the one before it no more.
+- (void)endFade {
+    if (self.fade <= 0) return;
+    self.fade = 0;
+    [self.fadeTimer invalidate];
+    self.fadeTimer = nil;
+    [self.otherPlayer replaceCurrentItemWithPlayerItem:nil];
+    [self setVolumes];
+}
+
+#pragma mark - What comes next
 
 /// Asks for the next song's address while this one plays.
 - (void)prepareNext {
@@ -454,13 +551,17 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
           [(self.source ?: @"not opened") stringByAppendingFormat:@", %@", self.quality ?: @"unknown quality"], stream, self.wasInBackground ? @", in the background" : @"");
 }
 
-- (void)itemDidEnd:(NSNotification *)notification {
-    if (notification.object != self.player.currentItem) return;
-    [self noteResult:@"played to the end"];
+- (void)songDidFinish:(NSString *)result {
+    [self noteResult:result];
     self.failures = 0;
     PLStore *store = [PLStore shared];
     [store.library setSong:self.song inList:PLListRecent to:YES];
     [[NSNotificationCenter defaultCenter] postNotificationName:PLStoreDidChange object:store];
+}
+
+- (void)itemDidEnd:(NSNotification *)notification {
+    if (notification.object != self.player.currentItem) return;
+    [self songDidFinish:@"played to the end"];
     if (self.sleepsAfterSong) {
         self.sleepsAfterSong = NO;
         self.isPlaying = NO;
@@ -499,8 +600,25 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
     self.reloads = reloads;
 }
 
+/// Every song from YouTube would be refused now. Goes on with the next one that is on this phone, if there is one.
+- (void)goOnWithoutYouTube {
+    NSArray<PLSong *> *songs = self.queue.upcomingItems;
+    NSUInteger next = [songs indexOfObjectPassingTest:^BOOL(PLSong *song, NSUInteger i, BOOL *stop) { return [[PLStore shared] localURLOfSong:song] != nil; }];
+    self.failures = 0;
+    self.problem = next == NSNotFound ? @"YouTube wants a login now (its robot check). Try again later. Songs on this phone still play."
+                                      : @"YouTube wants a login now (its robot check). Going on with songs on this phone.";
+    [[NSNotificationCenter defaultCenter] postNotificationName:PLPlayerDidSkip object:self];
+    if (next == NSNotFound) {
+        self.isPlaying = NO;
+    } else {
+        [self.queue skipToUpcomingAt:next];
+    }
+    [self beginSongAt:0];
+}
+
 - (void)failWithText:(NSString *)text {
     [self noteResult:text];
+    if (self.song.videoID && ![[PLStore shared] isOnPhone:self.song] && PLYouTubeIsRefusing()) return [self goOnWithoutYouTube];
     self.problem = [NSString stringWithFormat:@"%@ was skipped: %@", self.song.title, text];
     PLForgetStream(self.song.videoID);
     if (++self.failures >= MaxFailures) {
@@ -519,7 +637,7 @@ static NSString *const KeepsPlayingKey = @"keepsPlaying", *const EqualizerKey = 
 
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
     // AVFoundation may report changes on a background thread.
-    AVPlayerItem *item = self.player.currentItem;
+    AVPlayerItem *item = [(AVPlayer *)object currentItem];
     dispatch_async(dispatch_get_main_queue(), ^{
         if (!item || item != self.player.currentItem) return;
         if (item.status == AVPlayerItemStatusReadyToPlay) [self itemIsReady];
@@ -640,6 +758,10 @@ static NSURL *QueueFile(void) {
     self.isPlaying = YES;
     self.isOpen = NO;
     [self changed];
+}
+
+- (BOOL)isFading {
+    return self.fade > 0 && self.player.rate > 0 && self.otherPlayer.rate > 0;
 }
 
 - (void)stopPretending {

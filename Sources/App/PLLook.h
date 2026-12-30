@@ -64,6 +64,13 @@ extern NSString *const PLTabIcons[4];
 - (BOOL)showsSheets;
 - (void)showSheet:(PLPage *)page;
 
+/// Whether the page is a row of covers, and puts it where the list would be. Call it after the list has its place.
+- (BOOL)showsCovers;
+- (void)placeCovers;
+- (void)moveCoversTo:(NSInteger)index;
+/// The colour behind the list.
+- (UIColor *)pageColor;
+
 - (UITableViewCell *)cellForRow:(PLRow *)row at:(NSInteger)index;
 - (CGFloat)heightOfRow:(PLRow *)row;
 - (void)didPickSong;

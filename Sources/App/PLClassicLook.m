@@ -132,6 +132,7 @@ static const CGFloat BarHeight = 24, MenuRow = 28;
     self.preview.hidden = !isMenu;
     CGFloat tableWidth = isMenu ? round(width * 0.54) : width;
     self.table.frame = CGRectMake(0, y, tableWidth, height - y);
+    [self placeCovers];
     if (!isMenu) return;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -169,7 +170,7 @@ static const CGFloat BarHeight = 24, MenuRow = 28;
     PLScreen screen = self.host.screen;
     NSString *title = screen == PLScreenNowPlaying ? @"Now Playing" : screen == PLScreenLyrics ? @"Lyrics" : page.title;
     // Albums and artists are the songs' page with a filter.
-    if (screen == PLScreenPage && page.filters && page.kind == PLPagePlain) title = page.filters[(NSUInteger)page.filter];
+    if (screen == PLScreenPage && page.filters && page.kind != PLPageSearch) title = page.filters[(NSUInteger)page.filter];
     [self.barTitle setTitle:title forState:UIControlStateNormal];
     BOOL canShuffle = screen == PLScreenPage && page.shuffle;
     if (self.barShuffle.hidden == canShuffle) {
@@ -206,8 +207,8 @@ static const CGFloat BarHeight = 24, MenuRow = 28;
 
 - (CGFloat)heightOfRow:(PLRow *)row {
     if (row.kind == PLRowNote) return [super heightOfRow:row];
-    if (row.kind == PLRowSong) return 40;
-    if (row.kind == PLRowList) return 46;
+    // With a cover.
+    if (row.kind == PLRowSong || row.kind == PLRowList) return 46;
     return self.host.isAtMenu ? MenuRow : 34;
 }
 

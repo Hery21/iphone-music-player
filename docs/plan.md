@@ -156,9 +156,13 @@ How it stays one app:
 - [x] Equalizer: five bands and presets, for songs on the phone. iOS gives no access to the sound of a stream; playing streams
       through it would mean fetching each song whole before it starts
 - [x] Larger iPhones: 7 Plus and 13 Pro Max, with the notch
+- [x] Crossfade of 4 or 8 seconds, on from the start; songs of one album in its order are left alone (asked for on 2026-12-30)
+- [x] Cover Flow: the albums as a row of covers, in all looks. Wheel and Classic turn through it with the wheel
+- [x] Covers beside the songs in Wheel and Classic too
+- [x] After YouTube's robot check, no song is asked for in 10 minutes, and songs on the phone go on
 - [x] The quality of the song on Now playing, such as "Lossless 16-bit/44.1 kHz" or "AAC 256 kbps"
 
-**Not planned:** Google sign-in, video, Opus, crossfade, casting, podcasts, App Store.
+**Not planned:** Google sign-in, video, Opus, casting, podcasts, App Store.
 
 ## Risks
 

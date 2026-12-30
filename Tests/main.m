@@ -4,6 +4,7 @@ int YTTestFailures = 0;
 
 void YTRunEqualizerTests(void);
 void YTRunExpiryTests(void);
+void YTRunFadeTests(void);
 void YTRunInnerTubeTests(void);
 void YTRunLibraryTests(void);
 void YTRunLyricsTests(void);
@@ -19,6 +20,7 @@ int main(void) {
     @autoreleasepool {
         YTRunEqualizerTests();
         YTRunExpiryTests();
+        YTRunFadeTests();
         YTRunInnerTubeTests();
         YTRunLibraryTests();
         YTRunLyricsTests();
