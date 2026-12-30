@@ -3,72 +3,117 @@ package deck.app
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
-import deck.core.Song
+import deck.core.Action
+import deck.core.Library
+import deck.core.Row as PageRow
+import deck.core.Screen
+import deck.core.SongFilters
 import deck.core.numberOfName
-import deck.core.timeText
+import deck.core.rowsOf
+import deck.core.songsOf
+import deck.core.titleOf
 
-// The colours of Tape, dark. The looks themselves come with milestone A2.
-private val Background = Color(0xFF1E1B2E)
-private val Surface = Color(0xFF2B2540)
-private val Ink = Color(0xFFFFFFFF)
-private val Dim = Color(0xFFA9A3C2)
-private val Accent = Color(0xFFFFA24D)
-private val Covers = listOf(0xFF4DB38A, 0xFFE986B8, 0xFFF2694B, 0xFF5B8DEF, 0xFFF4C04E, 0xFF8E6FD8).map(::Color)
+private val Tabs = listOf(Triple("Songs", "songs", Screen.Songs()), Triple("Playlists", "lists", Screen.Playlists),
+    Triple("Search", "search", Screen.Search), Triple("Settings", "gear", Screen.Settings))
 
-@Composable
-private fun Words(text: String, size: Int, color: Color = Ink, weight: FontWeight = FontWeight.Medium, modifier: Modifier = Modifier, lines: Int = 1) =
-    BasicText(text, modifier, TextStyle(color = color, fontSize = size.sp, fontWeight = weight), maxLines = lines, overflow = TextOverflow.Ellipsis)
+val SearchFilters = listOf("Songs", "Albums", "Artists", "Playlists")
 
 @Composable
-fun DeckScreen(state: DeckState, play: (List<Song>, Int) -> Unit, search: (String) -> Unit, askForSongs: () -> Unit, toggle: () -> Unit, next: () -> Unit) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    BackHandler(tab != 0) { tab = 0 }
-    Column(Modifier.fillMaxSize().background(Background).safeDrawingPadding().imePadding()) {
-        Box(Modifier.weight(1f)) {
-            if (tab == 0) Songs(state, play, askForSongs) else Search(state, play, search)
+fun DeckScreen(state: DeckState, controls: Controls) {
+    val palette = if (Store.isLight) Palette.Light else Palette.Dark
+    CompositionLocalProvider(LocalPalette provides palette) {
+        Box(Modifier.fillMaxSize().background(palette.background)) {
+            Pages(state, controls)
+            val playing = state.playing
+            if (playing != null && state.showsPlayer) {
+                val isFavourite = Store.changes.let { controls.song()?.let { Store.library.has(it, Library.Kept.Favourites) } == true }
+                NowPlaying(playing, state.upNext, isFavourite, controls, controls::act, { state.showsLyrics = true }) { state.showsPlayer = false }
+                if (state.showsLyrics) Lyrics(playing, state.lyrics, state.lyricsNote, controls) { state.showsLyrics = false }
+            }
+            state.sheets.lastOrNull()?.let { Sheet(it, state, controls) }
+            state.question?.let { Question(it) { state.question = null } }
+            state.message?.let {
+                Box(Modifier.safeDrawingPadding().padding(20.dp, 6.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(palette.accent).padding(12.dp)) {
+                    Words(it, 18, palette.accentInk, FontWeight.SemiBold, lines = 4)
+                }
+            }
         }
-        state.playing?.let { MiniPlayer(it, toggle, next) }
-        Row(Modifier.fillMaxWidth().height(56.dp)) {
-            listOf("Songs", "Search").forEachIndexed { index, name ->
-                Box(Modifier.weight(1f).height(56.dp).clickable { tab = index }, Alignment.Center) {
-                    Words(name, 15, if (tab == index) Accent else Dim, FontWeight.SemiBold)
+    }
+    BackHandler(state.canGoBack) { state.back() }
+}
+
+@Composable
+private fun Pages(state: DeckState, controls: Controls) {
+    val palette = LocalPalette.current
+    val screen = state.screen
+    // Read, so that the page is drawn again when something it shows has changed.
+    val changes = Store.changes
+    val rows = if (screen is Screen.Web || (screen is Screen.Search && state.query.isNotEmpty())) state.web else remember(screen, changes, Store.phoneSongs) { rowsOf(screen, Store.shelf()) }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (state.depth > 1) Box(Modifier.size(44.dp).clickable { state.back() }, Alignment.Center) { Icon("back", description = "Back") }
+            Words(titleOf(screen, Store.shelf()), if (state.depth > 1) 24 else 32, weight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+            val songs = if (screen is Screen.Web) rows.mapNotNull { it.song } else songsOf(screen, Store.shelf())
+            if (songs.isNotEmpty()) {
+                if (state.depth > 1) Box(Modifier.size(44.dp).clickable { controls.act(Action.Play(songs, 0)) }, Alignment.Center) { Icon("play", description = "Play all") }
+                Box(Modifier.size(48.dp).clickable { controls.act(Action.Play(songs, songs.indices.random(), true)) }, Alignment.Center) { Icon("shuffle", description = "Shuffle all") }
+            }
+        }
+        if (screen is Screen.Search) SearchField(state, controls)
+        if (screen is Screen.Songs) Filters(SongFilters, screen.filter) { state.replace(Screen.Songs(it)) }
+        if (screen is Screen.Search) Filters(SearchFilters, state.searchFilter) { controls.filterSearch(it) }
+        state.note?.takeIf { screen is Screen.Web || screen is Screen.Search }?.let { Words(it, 17, palette.dim, lines = 6, modifier = Modifier.padding(16.dp, 8.dp)) }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+            itemsIndexed(rows) { _, row -> TapeRow(row, state.playing?.id, controls::act) }
+        }
+        if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0) return@Column
+        state.playing?.let { MiniPlayer(it, state, controls) }
+        Row(Modifier.fillMaxWidth().height(58.dp)) {
+            Tabs.forEachIndexed { index, (name, icon, _) ->
+                val color = if (state.tab == index) palette.accent else palette.dim
+                Column(Modifier.weight(1f).clickable { state.selectTab(index) }.padding(top = 8.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
+                    Icon(icon, color)
+                    Words(name, 14, color, FontWeight.SemiBold)
                 }
             }
         }
@@ -76,69 +121,90 @@ fun DeckScreen(state: DeckState, play: (List<Song>, Int) -> Unit, search: (Strin
 }
 
 @Composable
-private fun Songs(state: DeckState, play: (List<Song>, Int) -> Unit, askForSongs: () -> Unit) = Column {
-    Words("Songs", 32, weight = FontWeight.Bold, modifier = Modifier.padding(16.dp, 8.dp))
-    when {
-        !state.mayReadSongs -> Box(Modifier.clickable(onClick = askForSongs).padding(16.dp)) {
-            Words("Deck may not see your music yet. Tap here to allow it. If nothing happens, allow it in Settings, Apps, Deck.", 16, Dim, lines = 5)
+private fun Filters(names: List<String>, chosen: Int, choose: (Int) -> Unit) {
+    val palette = LocalPalette.current
+    Row(Modifier.padding(16.dp, 4.dp, 16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        names.forEachIndexed { index, name ->
+            val on = index == chosen
+            Box(Modifier.height(38.dp).clip(RoundedCornerShape(4.dp)).background(if (on) palette.accent else palette.key).clickable { choose(index) }
+                .padding(horizontal = 14.dp), Alignment.Center) { Words(name, 16, if (on) palette.accentInk else palette.ink, FontWeight.SemiBold) }
         }
-        state.songs.isEmpty() -> Words("No songs on this phone yet. Copy some into its Music folder, or use Search.", 16, Dim, modifier = Modifier.padding(16.dp), lines = 5)
-        else -> SongList(state.songs, state.playing?.id, play)
     }
 }
 
 @Composable
-private fun Search(state: DeckState, play: (List<Song>, Int) -> Unit, search: (String) -> Unit) = Column {
-    var query by rememberSaveable { mutableStateOf("") }
+private fun SearchField(state: DeckState, controls: Controls) {
+    val palette = LocalPalette.current
     val focus = LocalFocusManager.current
-    Box(Modifier.padding(16.dp, 8.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Surface).padding(16.dp, 14.dp)) {
-        if (query.isEmpty()) Words("Song, artist or YouTube link", 17, Dim)
-        BasicTextField(query, { query = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = Ink, fontSize = 17.sp), singleLine = true,
-            cursorBrush = SolidColor(Accent), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    Box(Modifier.padding(16.dp, 2.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(palette.key).padding(16.dp, 12.dp)) {
+        if (state.query.isEmpty()) Words("Song, artist or YouTube link", 19, palette.dim)
+        BasicTextField(state.query, controls::type, Modifier.fillMaxWidth(), textStyle = TextStyle(color = palette.ink, fontSize = 19.sp, fontFamily = Barlow),
+            singleLine = true, cursorBrush = SolidColor(palette.accent), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = {
                 focus.clearFocus()
-                search(query)
+                controls.act(Action.Search(state.query))
             }))
     }
-    state.searchNote?.let { Words(it, 16, Dim, modifier = Modifier.padding(16.dp), lines = 6) }
-    SongList(state.found, state.playing?.id, play)
 }
 
 @Composable
-private fun SongList(songs: List<Song>, playing: String?, play: (List<Song>, Int) -> Unit) = LazyColumn(Modifier.fillMaxSize()) {
-    itemsIndexed(songs, { _, song -> song.id }) { index, song ->
-        Row(Modifier.fillMaxWidth().clickable { play(songs, index) }.padding(16.dp, 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(song.imageUrl, song.album ?: song.title, 46)
-            Column(Modifier.weight(1f).padding(12.dp, 0.dp)) {
-                Words(song.title, 17, if (song.id == playing) Accent else Ink, FontWeight.SemiBold)
-                Words(song.artist ?: "Unknown artist", 14, Dim)
+private fun MiniPlayer(playing: Playing, state: DeckState, controls: Controls) {
+    val number = numberOfName(playing.album ?: playing.title)
+    val colors = tapeColors(number)
+    Row(Modifier.padding(10.dp, 4.dp).fillMaxWidth().height(54.dp).clip(RoundedCornerShape(6.dp)).background(colors[0]).clickable { state.showsPlayer = true },
+        verticalAlignment = Alignment.CenterVertically) {
+        Cover(playing.imageUrl, number, 54.dp, 0.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Words(playing.title, 19, colors[2], FontWeight.Bold)
+            Words(if (playing.isLoading) "Loading\u2026" else playing.problem ?: playing.artist ?: "Unknown artist", 14, colors[2])
+        }
+        Box(Modifier.size(46.dp).clickable(onClick = controls::toggle), Alignment.Center) {
+            Icon(if (playing.isPlaying) "pause" else "play", colors[2], description = if (playing.isPlaying) "Pause" else "Play")
+        }
+        Box(Modifier.size(46.dp).clickable(onClick = controls::next), Alignment.Center) { Icon("next", colors[2], description = "Next") }
+    }
+}
+
+/** What can be done with something, on a sheet over whatever is on the screen. */
+@Composable
+private fun Sheet(sheet: SheetPage, state: DeckState, controls: Controls) {
+    val palette = LocalPalette.current
+    Box(Modifier.fillMaxSize().background(Color(0x8C000000)).pointerInput(Unit) { detectTapGestures { state.sheets = emptyList() } }, Alignment.BottomCenter) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp, 12.dp)).background(palette.paper).pointerInput(Unit) { detectTapGestures {} }.navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Words(sheet.title, 21, weight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(vertical = 14.dp))
+                Box(Modifier.size(48.dp).clickable { state.sheets = emptyList() }, Alignment.Center) { Icon("down", description = "Close") }
             }
-            if (song.duration > 0) Words(timeText(song.duration), 14, Dim)
+            LazyColumn(Modifier.heightIn(max = 460.dp)) { itemsIndexed(sheet.rows) { _, row -> TapeRow(row, null, controls::act) } }
         }
     }
+    BackHandler { state.sheets = state.sheets.dropLast(1) }
 }
 
-@Composable
-private fun Cover(url: String?, name: String, size: Int) = Box(
-    Modifier.size(size.dp).clip(RoundedCornerShape(4.dp)).background(Covers[(numberOfName(name) % 6u).toInt()]),
-) {
-    AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-}
+/** A name to type, or a yes to give. */
+class Ask(val title: String, val text: String?, val button: String, val done: (String) -> Unit)
 
 @Composable
-private fun MiniPlayer(playing: Playing, toggle: () -> Unit, next: () -> Unit) = Row(
-    Modifier.padding(10.dp, 4.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Surface).padding(8.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Cover(playing.imageUrl, playing.title, 46)
-    Column(Modifier.weight(1f).padding(12.dp, 0.dp)) {
-        Words(playing.title, 16, weight = FontWeight.SemiBold)
-        Words(playing.problem ?: if (playing.isLoading) "Loading\u2026" else playing.artist ?: "Unknown artist", 13, Dim, lines = if (playing.problem != null) 3 else 1)
+private fun Question(ask: Ask, close: () -> Unit) {
+    val palette = LocalPalette.current
+    var text by remember(ask) { mutableStateOf(ask.text ?: "") }
+    Box(Modifier.fillMaxSize().background(Color(0x8C000000)).pointerInput(Unit) { detectTapGestures { close() } }.safeDrawingPadding().imePadding(), Alignment.Center) {
+        Column(Modifier.padding(28.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.paper).pointerInput(Unit) { detectTapGestures {} }.padding(20.dp)) {
+            Words(ask.title, 21, weight = FontWeight.Bold, lines = 4)
+            if (ask.text != null) Box(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(palette.key).padding(14.dp)) {
+                BasicTextField(text, { text = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = palette.ink, fontSize = 19.sp, fontFamily = Barlow),
+                    singleLine = true, cursorBrush = SolidColor(palette.accent))
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.End) {
+                Words("Cancel", 19, palette.dim, FontWeight.SemiBold, Modifier.clickable { close() }.padding(16.dp, 8.dp))
+                Words(ask.button, 19, palette.accent, FontWeight.Bold, Modifier.clickable {
+                    close()
+                    ask.done(text)
+                }.padding(16.dp, 8.dp))
+            }
+        }
     }
-    Key(if (playing.isPlaying || playing.isLoading) "Pause" else "Play", Accent, toggle)
-    Key("Next", Ink, next)
+    BackHandler { close() }
 }
 
-@Composable
-private fun Key(name: String, color: Color, action: () -> Unit) =
-    Box(Modifier.size(58.dp, 48.dp).clickable(onClickLabel = name, onClick = action), Alignment.Center) { Words(name, 14, color, FontWeight.Bold) }
+class SheetPage(val title: String, val rows: List<PageRow>)

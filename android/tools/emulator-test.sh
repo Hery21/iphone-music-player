@@ -8,14 +8,17 @@ mkdir -p $out
 problems=0
 check() { if eval "$2"; then echo "PASSED: $1"; else echo "FAILED: $1"; problems=1; fi; }
 shoot() { adb exec-out screencap -p > "$out/$1.png"; }
-tap() { # by the text on the screen
+place_of() { # the middle of what shows this text, or is called so
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-    local place
-    place=$(adb shell cat /sdcard/ui.xml | grep -oE "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -oE '\[[0-9]+,[0-9]+\]' | tr -d '[]' | tr ',\n' '  ')
-    [ -n "$place" ] || { echo "Not on the screen: $1"; return 1; }
-    set -- $place
-    adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+    local bounds
+    bounds=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | head -1 | grep -oE 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ')
+    [ -n "$bounds" ] || { echo "Not on the screen: $1" >&2; return 1; }
+    set -- $bounds
+    echo "$((($1 + $3) / 2)) $((($2 + $4) / 2))"
 }
+tap() { local place; place=$(place_of "$1") || return 1; adb shell input tap $place; sleep 1; }
+hold() { local place; place=$(place_of "$1") || return 1; adb shell input swipe $place $place 900; sleep 1; }
+shows() { place_of "$1" >/dev/null; }
 session() { adb shell dumpsys media_session | grep -A40 "$app"; }
 plays() { for _ in $(seq 20); do session | grep -qE 'state=(PLAYING|3)' && session | grep -q "description=$1" && return 0; sleep 1; done; return 1; }
 
@@ -36,17 +39,36 @@ adb shell pm grant $app android.permission.READ_MEDIA_AUDIO
 adb shell am force-stop $app
 adb shell am start -W -n $app/deck.app.MainActivity >/dev/null
 sleep 5; shoot 2-songs
-check "it opens and lists the songs on the phone" "tap Alpha"
-check "a song plays" "plays Alpha"
-shoot 3-playing
+check "it opens and lists the songs on the phone" "shows Alpha"
+check "a tapped song plays" "tap Alpha && plays Alpha"
+sleep 2; shoot 3-playing
 adb shell input keyevent KEYCODE_SLEEP
 sleep 22
 check "the next song follows with the screen off" "plays Beta"
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
 adb shell input keyevent KEYCODE_MEDIA_PAUSE; sleep 2
 check "the headphone button pauses it" "session | grep -qE 'state=(PAUSED|2)'"
+check "Up next opens" "tap 'Up next'"
+shoot 4-up-next
+tap 'Up next'
+check "the lyrics open" "tap Lyrics"
+sleep 4; shoot 5-lyrics
+tap 'Close lyrics'
+check "the player closes" "tap Close"
+shoot 6-songs-with-player
+check "a playlist can be made" "tap Playlists && tap 'New playlist' && adb shell input text Rain && sleep 1 && tap OK && shows Rain"
+check "a song that was heard is listed" "shows 'Recently played'"
+shoot 7-playlists
+check "holding a song offers what it can do" "tap Songs && hold Alpha && shows 'Add to a playlist'"
+shoot 8-options
+check "it can be added to the playlist" "tap 'Add to a playlist' && tap Rain && tap Playlists && tap Rain && shows Alpha"
+shoot 9-playlist
+tap Back
 check "Search opens" "tap Search"
-sleep 1; shoot 4-search
+shoot 10-search
+check "the colours can be changed" "tap Settings && tap Light"
+shoot 11-settings-light
+tap Songs; shoot 12-songs-light
 adb logcat -d -b crash > $out/crash.txt
 adb logcat -d -s Deck:V > $out/log.txt
 check "nothing crashed" "! grep -q $app $out/crash.txt"

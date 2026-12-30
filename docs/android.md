@@ -40,10 +40,11 @@ It runs on any processor. GitHub opens and plays every pushed version in an emul
 
 ## Milestones
 
-- [x] **A0 core:** queue, sorting, lyrics, YouTube's requests and replies, fades, wheel and cover motion (35 tests)
+- [x] **A0 core:** queue, sorting, lyrics, YouTube's requests and replies, fades, wheel and cover motion (with tests)
 - [ ] **A1 it plays** (built, 0.1.0)**:** own songs in a list, a player with lock screen controls, and one YouTube song from Search.
   **(phone)** Installed on the A55; five YouTube songs on the home Wi-Fi with the screen locked
-- [ ] **A2 Tape:** songs, albums, artists, playlists, search, settings, now playing with the next songs, lyrics
+- [x] **A2 Tape** (built, 0.2.0): songs, albums, artists, playlists, favourites, search, settings, now playing with the next songs, lyrics. More songs
+  follow the last one. Not ported: the letters at the side, a sleep timer (A4), keeping the list when Android closes the app. **(phone)** not yet seen on the A55
 - [ ] **A3 offline:** songs saved from YouTube
 - [ ] **A4 comfort:** crossfade, equalizer, sleep timer, similar songs
 - [ ] **A5 Wheel, Classic and Cover Flow**

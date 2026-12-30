@@ -1,0 +1,137 @@
+package deck.app
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** The colours of Tape, dark or light: the same as on the iPhone. */
+class Palette(
+    val background: Color, val ink: Color, val dim: Color, val line: Color, val accent: Color, val accentInk: Color,
+    val key: Color, val edge: Color, val paper: Color, val marker: Color,
+) {
+    companion object {
+        private fun of(vararg rgb: Long) = rgb.map { Color(0xFF000000 or it) }.let {
+            Palette(it[0], it[1], it[2], it[3], it[4], it[5], it[6], it[7], it[8], it[9])
+        }
+        val Dark = of(0x1d1a2b, 0xf6f1ff, 0xb3a9cf, 0x37304f, 0xff9f5a, 0x2b1405, 0x3b3356, 0x110f1b, 0x2a2540, 0x6b3550)
+        val Light = of(0xf3f5fb, 0x221c38, 0x5d5578, 0xd3d5e6, 0xc2410c, 0xffffff, 0xffffff, 0xb5b8cf, 0xffffff, 0xffe0a3)
+    }
+}
+
+val LocalPalette = compositionLocalOf { Palette.Dark }
+
+val Barlow = FontFamily(Font(R.font.barlow_medium, FontWeight.Medium), Font(R.font.barlow_semibold, FontWeight.SemiBold), Font(R.font.barlow_bold, FontWeight.Bold))
+val Hand = FontFamily(Font(R.font.patrick_hand))
+
+@Composable
+fun Words(
+    text: String, size: Int, color: Color = LocalPalette.current.ink, weight: FontWeight = FontWeight.Medium, modifier: Modifier = Modifier,
+    lines: Int = 1, family: FontFamily = Barlow, align: TextAlign = TextAlign.Start,
+) = BasicText(text, modifier, TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = family, textAlign = align),
+    maxLines = lines, overflow = TextOverflow.Ellipsis)
+
+/** The three colours of a cassette's stripes. The same name always has the same ones, also on the iPhone. */
+private val TapeColors = listOf(
+    Triple(0xf2684a, 0xffd166, 0x2b1d4e), Triple(0x2f9fd0, 0xe8f7ff, 0x0f2f57), Triple(0xffd166, 0xf2684a, 0x3b2205),
+    Triple(0x4fb286, 0xfff3c9, 0x0d3a2b), Triple(0xe889b5, 0xfff0f6, 0x4d1435), Triple(0x8f7bea, 0xffe08a, 0x1f1450),
+).map { (a, b, c) -> listOf(a, b, c).map { Color(0xFF000000 or it.toLong()) } }
+
+fun tapeColors(number: UInt) = TapeColors[(number % 6u).toInt()]
+
+/** Drawn on 24 x 24 points: M, L, Q, C and Z as in SVG, O a circle, R a rounded rectangle, F at the start means filled. From PLDrawing.m. */
+private const val Heart = "M 12 20 C 12 20 3 14.5 3 8.7 C 3 4.2 9 2.5 12 6.5 C 15 2.5 21 4.2 21 8.7 C 21 14.5 12 20 12 20 Z"
+private const val RepeatPath = "M 4 11 L 4 8 Q 4 6 6 6 L 20 6 M 17 3 L 20 6 L 17 9 M 20 13 L 20 16 Q 20 18 18 18 L 4 18 M 7 21 L 4 18 L 7 15"
+private val Icons = mapOf(
+    "songs" to "M 9 18 L 9 5 L 20 3 L 20 16 O 6 18 3 O 17 16 3",
+    "lists" to "R 2 5 20 14 2 O 8 12 2.4 O 16 12 2.4 M 8 19 L 9.5 16 L 14.5 16 L 16 19",
+    "search" to "O 10.5 10.5 6.5 M 15.5 15.5 L 21 21",
+    "gear" to "O 12 12 3.2 M 12 2.5 L 12 5.5 M 12 18.5 L 12 21.5 M 2.5 12 L 5.5 12 M 18.5 12 L 21.5 12 M 5.3 5.3 L 7.4 7.4 M 16.6 16.6 L 18.7 18.7 M 18.7 5.3 L 16.6 7.4 M 7.4 16.6 L 5.3 18.7",
+    "pause" to "F M 6 5 L 10 5 L 10 19 L 6 19 Z M 14 5 L 18 5 L 18 19 L 14 19 Z",
+    "play" to "F M 7 4 L 20 12 L 7 20 Z",
+    "previous" to "F M 20 5 L 10 12 L 20 19 Z M 4 5 L 7 5 L 7 19 L 4 19 Z",
+    "next" to "F M 4 5 L 14 12 L 4 19 Z M 17 5 L 20 5 L 20 19 L 17 19 Z",
+    "shuffle" to "M 3 6 L 7 6 L 17 18 L 21 18 M 3 18 L 7 18 L 10 14.4 M 14 9.6 L 17 6 L 21 6 M 18 3 L 21 6 L 18 9 M 18 15 L 21 18 L 18 21",
+    "repeat" to RepeatPath,
+    "repeatOne" to "$RepeatPath M 10.8 10.4 L 12.4 9.6 L 12.4 14.4",
+    "lyrics" to "M 4 5 L 20 5 L 20 16 L 11 16 L 7 20 L 7 16 L 4 16 Z M 8 9 L 16 9 M 8 12.5 L 13 12.5",
+    "queue" to "M 3 6 L 21 6 M 3 12 L 15 12 M 3 18 L 11 18 M 17 14 L 22 17 L 17 20 Z",
+    "down" to "M 5 9 L 12 16 L 19 9",
+    "up" to "M 5 15 L 12 8 L 19 15",
+    "back" to "M 15 5 L 8 12 L 15 19",
+    "check" to "M 5 12.5 L 9.5 17 L 19 7.5",
+    "heart" to Heart,
+    "heartFull" to "F $Heart",
+    "plus" to "M 12 5 L 12 19 M 5 12 L 19 12",
+    "clock" to "O 12 12 8.5 M 12 7 L 12 12 L 15.5 14",
+    "trash" to "M 4 7 L 20 7 M 9 7 L 9 4 L 15 4 L 15 7 M 6.5 7 L 7.5 20 L 16.5 20 L 17.5 7",
+    "pen" to "M 4 20 L 5 16 L 16 5 L 19 8 L 8 19 Z",
+    "person" to "O 12 8 4 M 4 20 Q 4 14.5 12 14.5 Q 20 14.5 20 20",
+)
+
+private fun pathOf(text: String): Pair<Path, Boolean> {
+    val path = Path()
+    val parts = text.split(' ')
+    var at = 0
+    var filled = false
+    fun number() = parts[at++].toFloat()
+    while (at < parts.size) {
+        when (parts[at++]) {
+            "F" -> filled = true
+            "M" -> path.moveTo(number(), number())
+            "L" -> path.lineTo(number(), number())
+            "Q" -> path.quadraticTo(number(), number(), number(), number())
+            "C" -> path.cubicTo(number(), number(), number(), number(), number(), number())
+            "Z" -> path.close()
+            "O" -> {
+                val x = number()
+                val y = number()
+                val radius = number()
+                path.addOval(Rect(x - radius, y - radius, x + radius, y + radius))
+            }
+            "R" -> {
+                val x = number()
+                val y = number()
+                val width = number()
+                val height = number()
+                val corner = number()
+                path.addRoundRect(RoundRect(x, y, x + width, y + height, CornerRadius(corner)))
+            }
+        }
+    }
+    return path to filled
+}
+
+@Composable
+fun Icon(name: String, color: Color = LocalPalette.current.ink, size: Dp = 22.dp, description: String? = null) {
+    val (path, filled) = remember(name) { pathOf(Icons.getValue(name)) }
+    Canvas(Modifier.size(size).semantics { if (description != null) contentDescription = description }) {
+        scale(this.size.width / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+            drawPath(path, color, style = if (filled) Fill else Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+    }
+}

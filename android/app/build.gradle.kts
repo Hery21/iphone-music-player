@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.hery21.deck"
         minSdk = 31
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
     buildFeatures.compose = true
     // The key is never in this repository. Its four values are in ~/.gradle/gradle.properties of the computer that has it: see docs/android.md.
