@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
+import coil3.compose.AsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
 import deck.core.Action
 import deck.core.LyricLine
 import deck.core.Row as PageRow
@@ -166,6 +169,10 @@ fun NowPlaying(playing: Playing, upNext: List<PageRow>, isFavourite: Boolean, co
     }
     var pulled by remember { mutableFloatStateOf(0f) }
     val colors = colorsOf(playing.album, playing.title)
+    // Every song of the phone has an address for its art, but not every one has art: the cassette stays until it has come.
+    val art = rememberAsyncImagePainter(playing.imageUrl)
+    val artState by art.state.collectAsState()
+    val hasArt = artState is AsyncImagePainter.State.Success
     BoxWithConstraints(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(0, pulled.roundToInt()) }.background(palette.background)
         .pointerInput(Unit) { detectTapGestures {} }.safeDrawingPadding()) {
         val screen = maxWidth
@@ -185,7 +192,7 @@ fun NowPlaying(playing: Playing, upNext: List<PageRow>, isFavourite: Boolean, co
                     Spacer(Modifier.size(44.dp))
                 }
                 if (!expanded) Box(Modifier.fillMaxWidth().height(large), Alignment.Center) {
-                    if (playing.imageUrl != null) Cover(playing.imageUrl, colors, cover, 6.dp)
+                    if (hasArt) Cover(playing.imageUrl, colors, cover, 6.dp)
                     else Cassette(colors, playing.title, if (playing.duration > 0) playing.position.toFloat() / playing.duration else 0f, playing.isPlaying,
                         Modifier.size(min(screen - 32.dp, large / 0.64f), min((screen - 32.dp) * 0.64f, large)))
                 }

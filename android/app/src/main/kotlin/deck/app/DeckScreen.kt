@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
@@ -188,11 +191,14 @@ class Ask(val title: String, val text: String?, val button: String, val done: (S
 private fun Question(ask: Ask, close: () -> Unit) {
     val palette = LocalPalette.current
     var text by remember(ask) { mutableStateOf(ask.text ?: "") }
+    // The keyboard comes up at once, with the cursor in the box.
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(ask) { if (ask.text != null) focus.requestFocus() }
     Box(Modifier.fillMaxSize().background(Color(0x8C000000)).pointerInput(Unit) { detectTapGestures { close() } }.safeDrawingPadding().imePadding(), Alignment.Center) {
         Column(Modifier.padding(28.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.paper).pointerInput(Unit) { detectTapGestures {} }.padding(20.dp)) {
             Words(ask.title, 21, weight = FontWeight.Bold, lines = 4)
             if (ask.text != null) Box(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(palette.key).padding(14.dp)) {
-                BasicTextField(text, { text = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(color = palette.ink, fontSize = 19.sp, fontFamily = Barlow),
+                BasicTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), textStyle = TextStyle(color = palette.ink, fontSize = 19.sp, fontFamily = Barlow),
                     singleLine = true, cursorBrush = SolidColor(palette.accent))
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.End) {
