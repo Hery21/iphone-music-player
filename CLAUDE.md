@@ -27,4 +27,6 @@ Rules, the same as in OldTube (`yt-old-idevice`):
 - Say "built and tested" or "seen working on the phone", never one for the other.
 - YouTube says no: ask once, then say so. No PoToken, cookies or other clients.
 - ytm-rs is GPL-3.0: learn from it, copy nothing.
-- This repository is public: no device IDs, IP addresses, stream URLs, reports, songs or IPAs.
+- This repository is public: no device IDs, IP addresses, stream URLs, reports or songs. IPAs and APKs never go into git, only into GitHub's
+  Releases (the user's wish, 2026-12-30), both in every release and always named `Deck-iPhone.ipa` and `Deck-Android.apk`, which the README links to.
+  Only an IPA straight from `make package`: a signed one holds device IDs.
