@@ -1,22 +1,22 @@
 # Deck
 
 A music player for iPhones from the 5s (iOS 12) on, in three looks: a cassette deck, a click-wheel player, and a classic
-small player with a menu. A version for Android has begun.
+small player with a menu. There is one for Android too.
 
 ## Download
 
 | | File | Needs |
 |---|---|---|
 | **iPhone** | [Deck-iPhone.ipa](https://github.com/Hery21/iphone-music-player/raw/HEAD/download/Deck-iPhone.ipa) | iOS 12 or newer, iPhone 5s or newer |
-| **Android** (early test version) | [Deck-Android.apk](https://github.com/Hery21/iphone-music-player/raw/HEAD/download/Deck-Android.apk) | Android 12 or newer |
+| **Android** (test version) | [Deck-Android.apk](https://github.com/Hery21/iphone-music-player/raw/HEAD/download/Deck-Android.apk) | Android 12 or newer |
 
 Both are in the folder [download](download), with what changed.
 
 - **iPhone:** the file is not signed, so tapping it on the phone does not install it. Install it from a computer with your own Apple ID, for example
   with [xtool](https://github.com/xtool-org/xtool) (`xtool install Deck-iPhone.ipa`) or Sideloadly. With a free Apple ID it opens for 7 days; then install it
   again without deleting it. [More about this](docs/using.md).
-- **Android:** open the file on the phone and allow installing from this source. It is signed with a temporary key, so a later version may ask you to
-  uninstall this one first. So far it has all three looks, but no saving for offline, equalizer, crossfade or sleep timer. [Its plan](docs/android.md).
+- **Android:** open the file on the phone and allow installing from this source. New versions install over the old one. It has the same looks and nearly
+  everything the iPhone app has. [Its plan](docs/android.md).
 
 ## What it does
 

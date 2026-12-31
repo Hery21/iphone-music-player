@@ -14,19 +14,20 @@
 
 Tested in Apple's simulator, not yet on a phone.
 
-**Android 0.3.0** (`Deck-Android.apk`, Android 12 or newer): an early test version
+**Android 0.4.0** (`Deck-Android.apk`, Android 12 or newer): a test version
 
-- New: the Wheel and Classic looks with a click wheel, and Cover Flow. Choose the look in Settings, Player
-- The songs on the phone and YouTube Music: playlists, favourites, lyrics, the next songs
-- Not yet: saving for offline, crossfade, equalizer, sleep timer
-- Signed with a temporary key: a later version may ask you to uninstall this one first
+- New: save songs from YouTube Music and play them offline
+- New: crossfade, equalizer (also for streams), sleep timer, letters at the side of long lists, the quality of the song, and the songs that were
+  playing are still there after a restart
+- Three looks (Settings, Player), Cover Flow, playlists, favourites, lyrics
+- From now on signed with Deck's own key. It installs over 0.3.0 and older, and everything stays
 
-Tested in an emulator, without YouTube, not yet on a phone.
+Tested in an emulator with a stand-in for YouTube, not yet on a phone.
 
 How to install: see the [README](../README.md#download).
 
 SHA-256
 ```
 383390aa53b21c551336875e945c5efbeaeacbbc45d7ceb183bcfa42fd1ec961  Deck-iPhone.ipa
-9378ecd80ee72f67c27d0154b126583aab1a3e21524be25f1d989c1bcc5c984f  Deck-Android.apk
+884bfafbedcf65541051929472cf7be10d05aca85774905cf7c891f9ba8765ab  Deck-Android.apk
 ```
