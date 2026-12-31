@@ -18,6 +18,7 @@ android {
         buildConfigField("String", "STAND_IN", "\"$standIn\"")
         manifestPlaceholders["cleartext"] = standIn.isNotEmpty()
     }
+    testOptions.unitTests.isReturnDefaultValues = true
     buildFeatures.compose = true
     buildFeatures.buildConfig = true
     buildTypes {
@@ -53,4 +54,5 @@ dependencies {
     implementation("androidx.media3:media3-session:1.8.0")
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
+    testImplementation(kotlin("test"))
 }

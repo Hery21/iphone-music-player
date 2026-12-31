@@ -363,7 +363,7 @@ class PlaybackService : MediaSessionService() {
             if (mine !== player) return other.clear()
             val item = mine.currentMediaItem
             val refusal = generateSequence<Throwable>(error) { it.cause }.firstNotNullOfOrNull { it as? YouTubeException }
-            Report.log("${item?.mediaId} \"${item?.mediaMetadata?.title}\": ${refusal?.message ?: error.errorCodeName} at ${timeText(mine.currentPosition / 1000.0)}")
+            Report.log("${item?.mediaId} \"${item?.mediaMetadata?.title}\": ${refusal?.message ?: "${error.errorCodeName}, ${error.cause}"} at ${timeText(mine.currentPosition / 1000.0)}")
             item?.mediaId?.removePrefix("youtube:")?.let(YouTube::forget)
             endFade()
             // After a robot check every song from YouTube is refused, so go on with one that is on this phone.
