@@ -208,7 +208,7 @@ private fun WheelPage(state: DeckState, controls: Controls, rows: List<PageRow>,
             LazyColumn(Modifier.weight(if (isMenu) 0.54f else 1f).fillMaxHeight(), list) {
                 itemsIndexed(rows) { index, row ->
                     WheelRow(row, index == state.selected, row.song != null && row.song?.id == state.playing?.id, if (isMenu) 30 else if (row.song != null || row.kind == RowKind.List) 50 else 40,
-                        !isClassic, { state.selected = index; actionOf(row)?.let(controls::act) }, row.hold?.let { { controls.act(it) } })
+                        !isClassic, { state.selected = index; actionOf(row)?.let(controls::act) }, row.hold?.let { { controls.act(it) } }, controls::act)
                 }
             }
             if (isMenu) Preview(state, Modifier.weight(0.46f))
@@ -261,8 +261,9 @@ private fun Chips(names: List<String>, chosen: Int, choose: (Int) -> Unit) = Row
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun WheelRow(row: PageRow, isChosen: Boolean, isPlaying: Boolean, height: Int, showsIcon: Boolean, press: () -> Unit, hold: (() -> Unit)?) {
+private fun WheelRow(row: PageRow, isChosen: Boolean, isPlaying: Boolean, height: Int, showsIcon: Boolean, press: () -> Unit, hold: (() -> Unit)?, act: (Action) -> Unit) {
     val palette = LocalPalette.current
+    if (row.kind == RowKind.Equalizer) return Faders(Modifier.padding(horizontal = 10.dp, vertical = 4.dp).height(170.dp), act)
     if (row.kind == RowKind.Note) {
         // A note cannot be chosen, but the wheel must show where it is.
         return Words(row.title, 15, if (isChosen) palette.ink else palette.dim, lines = 12, modifier = Modifier.fillMaxWidth().padding(12.dp, 9.dp))
@@ -272,7 +273,7 @@ private fun WheelRow(row: PageRow, isChosen: Boolean, isPlaying: Boolean, height
     Row(Modifier.fillMaxWidth().height(height.dp).then(if (isChosen) Modifier.background(palette.selection) else Modifier).combinedClickable(onClick = press, onLongClick = hold)
         .padding(horizontal = 12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         val hasCover = row.kind == RowKind.Song || row.kind == RowKind.List
-        if (hasCover) Cover(row.imageUrl ?: row.song?.imageUrl, row.colors, 40.dp, 0.dp)
+        if (hasCover) Cover(row.imageUrl ?: row.song?.let(Store::coverOf), row.colors, 40.dp, 0.dp)
         else if (showsIcon && row.icon != null) Icon(row.icon!!, if (isChosen) palette.accentInk else palette.accent, 20.dp)
         Column(Modifier.weight(1f)) {
             Words(row.title, 16, ink, FontWeight.SemiBold)
@@ -281,7 +282,9 @@ private fun WheelRow(row: PageRow, isChosen: Boolean, isPlaying: Boolean, height
         }
         if (isPlaying) Icon("play", ink, 12.dp)
         val value = if (row.kind == RowKind.Choice) row.choices[row.choice].first else if (row.kind == RowKind.List) null else row.value
-        if (value != null) Words(value, if (row.kind == RowKind.Song) 13 else 15, if (row.kind == RowKind.Song) dim else ink, FontWeight.SemiBold)
+        val button = row.button
+        if (button != null) RowButton(button, act, ink)
+        else if (value != null) Words(value, if (row.kind == RowKind.Song) 13 else 15, if (row.kind == RowKind.Song) dim else ink, FontWeight.SemiBold)
         if (row.opens && isChosen && !showsIcon) Icon("forward", ink, 16.dp)
     }
 }
@@ -320,7 +323,7 @@ private fun ClassicBar(title: String, playing: Playing?) {
 private fun Preview(state: DeckState, modifier: Modifier) = BoxWithConstraints(modifier.fillMaxHeight().clipToBounds(), Alignment.Center) {
     val any = remember(Store.phoneSongs) { Store.phoneSongs.randomOrNull() }
     val playing = state.playing
-    val url = if (playing != null) playing.imageUrl else any?.imageUrl
+    val url = if (playing != null) playing.imageUrl else any?.let(Store::coverOf)
     val name = playing?.let { it.album ?: it.title } ?: any?.let { it.album ?: it.title } ?: "Deck"
     val size = maxHeight * 1.1f
     val reach = (size - maxWidth) / 2 - 2.dp

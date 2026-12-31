@@ -103,10 +103,37 @@ class PagesTest {
         val library = library()
         val song = Song("youtube:v", "T", "Ann", "One", artistId = "UC1", albumId = "MPRE1")
         val options = songOptions(Action.Options(song), shelf(library)).map { it.title }
-        assertEquals(listOf("Play next", "Play last", "Add to a playlist", "Favourite", "Play similar songs", "Go to the album", "Go to the artist"), options)
+        assertEquals(listOf("Play next", "Play last", "Add to a playlist", "Favourite", "Save to this phone", "Play similar songs", "Go to the album", "Go to the artist"), options)
         library.set(song, Library.Kept.Favourites, true)
         assertTrue(songOptions(Action.Options(song), shelf(library)).any { it.title == "No longer a favourite" })
         assertEquals(listOf("New playlist"), listChoices(song, library).map { it.title })
+    }
+
+    @Test fun `says what is saved`() {
+        val library = library()
+        val saved = song("S")
+        val waiting = song("W")
+        library.set(saved, Library.Kept.Saved, true)
+        val shelf = Shelf(phone, library, saving = Saving(listOf(waiting), song("Now"), 0.5), savedBytes = 3_000_000)
+        val rows = songRows(listOf(saved, waiting, song("N"), Song("phone:1", "P")), shelf)
+        assertEquals(listOf("check", "clock", "save", null), rows.map { it.button?.icon })
+        assertEquals(listOf("Now", "Stop saving", "Saved from YouTube", "Remove all (3 MB)"), rowsOf(Screen.Saved, shelf).map { it.title })
+        assertEquals("50%", rowsOf(Screen.Saved, shelf).first().value)
+        assertEquals("2 to go", rowsOf(Screen.Settings, shelf).first { it.title == "Songs from YouTube" }.value)
+        val list = Playlist("1", "Mix", listOf(saved, waiting, song("N"), phone[0]))
+        assertEquals("Save 2 songs to this phone", playlistOptions(list, shelf).first().title)
+        assertTrue(songOptions(Action.Options(saved), shelf).any { it.title == "Remove from this phone" })
+    }
+
+    @Test fun `has letters for long lists`() {
+        val songs = songsByTitle(List(60) { song("${'a' + it % 26}$it") } + song("9"))
+        val rows = songRows(songs)
+        val letters = lettersOf(Screen.Songs(), rows)
+        assertEquals(27, letters.size)
+        assertEquals("#" to 60, letters.last())
+        assertTrue(letters.all { (letter, row) -> sectionOfName(rows[row].title) == letter && (row == 0 || sectionOfName(rows[row - 1].title) != letter) })
+        assertEquals(emptyList(), lettersOf(Screen.Songs(), rows.take(39)))
+        assertEquals(emptyList(), lettersOf(Screen.Playlists, rows))
     }
 
     @Test fun `searches`() {
@@ -121,9 +148,9 @@ class PagesTest {
     @Test fun `shows a page of YouTube Music`() {
         val card = Card("VL1", "List", null, null)
         val page = MusicPage(null, null, null, listOf(song("a")), listOf(Card("VL2", "Other", null, null)), null)
-        assertEquals(listOf("Add to your playlists", "a"), webRows(card, page, library()).map { it.title })
-        val artist = webRows(Card("UC1", "Ann", null, null), page, library())
+        assertEquals(listOf("Add to your playlists", "Save 1 song", "a"), webRows(card, page, shelf()).map { it.title })
+        val artist = webRows(Card("UC1", "Ann", null, null), page, shelf())
         assertEquals(listOf("a", "Other"), artist.map { it.title })
-        assertEquals("Nothing found.", webRows(card, MusicPage(null, null, null, emptyList(), emptyList(), null), library()).single().title)
+        assertEquals("Nothing found.", webRows(card, MusicPage(null, null, null, emptyList(), emptyList(), null), shelf()).single().title)
     }
 }

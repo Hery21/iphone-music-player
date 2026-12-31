@@ -33,9 +33,10 @@ get into this public repository; and songs that Apple's Music app holds are not 
 It runs on any processor. GitHub opens and plays every pushed version in an emulator (`tools/emulator-test.sh`).
 
 - Over USB: `adb install -r app-release.apk`. Without a cable: copy the file to the phone and tap it.
-- **The key:** without one of your own the build uses the computer's debug key, which is only for trying it out. Android refuses an update signed with another key, and
-  uninstalling loses the app's data. So before saved songs matter (A3), make one key outside the repository, keep it in two places, and put `DECK_KEY_FILE`,
-  `DECK_KEY_STORE_PASSWORD`, `DECK_KEY_ALIAS` and `DECK_KEY_PASSWORD` into `~/.gradle/gradle.properties`. Raise `versionCode` with every version.
+- **The key:** a build has the computer's debug key and is only for trying out. What people get is signed with `DECK_KEY_DIR=<folder> tools/sign.sh <built.apk> <signed.apk>`.
+  The folder holds `deck-signing.keystore` and `deck-signing.properties`; **the user keeps it, in two places, and it never comes into this repository**. Without
+  it nobody can ever update an installed Deck. Up to 0.3.0 the key was a temporary one; `tools/deck-signing.lineage` says that this one follows it.
+  Raise `versionCode` with every version.
 - If it closes by itself: `adb logcat -d -b crash`. The app's own lines: `adb logcat -d -s Deck`.
 
 ## Milestones
@@ -44,7 +45,15 @@ It runs on any processor. GitHub opens and plays every pushed version in an emul
 - [ ] **A1 it plays** (built, 0.1.0)**:** own songs in a list, a player with lock screen controls, and one YouTube song from Search.
   **(phone)** Installed on the A55; five YouTube songs on the home Wi-Fi with the screen locked
 - [x] **A2 Tape** (built, 0.2.0): songs, albums, artists, playlists, favourites, search, settings, now playing with the next songs, lyrics. More songs
-  follow the last one. Not ported: the letters at the side, a sleep timer (A4), keeping the list when Android closes the app. **(phone)** not yet seen on the A55
-- [ ] **A3 offline:** songs saved from YouTube
-- [ ] **A4 comfort:** crossfade, equalizer, sleep timer, similar songs
+  follow the last one. **(phone)** not yet seen on the A55
+- [x] **A3 offline** (built, 0.4.0)**:** songs saved from YouTube as plain `.m4a`, one after the other, also with the app closed. **(phone)** a saved album in flight mode
+- [x] **A4 comfort** (built, 0.4.0)**:** crossfade, equalizer (also for streams), sleep timer, letters at the side, the quality of the song, the queue kept, a report to
+  send. **(phone)** no gap or crackling in a fade
 - [x] **A5 Wheel, Classic and Cover Flow** (built, 0.3.0; done before A3 because the user missed the iPod look). **(phone)** the feel of the wheel, and Cover Flow's smoothness
+
+Not ported: lyrics inside a sound file, playlists of the phone's own music app, and opening a file with Deck (Android lists all music files anyway).
+
+## How the crossfade works
+
+Two ExoPlayers take turns. The session belongs to the one with the present song. At a fade the other one gets the same list and begins the next song, the session moves over
+to it, and the first plays its song to the end, ever softer. Only one of them may ask for the sound (audio focus), or they would silence each other.

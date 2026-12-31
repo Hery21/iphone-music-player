@@ -35,18 +35,21 @@ import deck.core.Row
 import deck.core.RowKind
 import deck.core.Screen
 import deck.core.SearchFilter
+import deck.core.SleepAfterSong
 import deck.core.Song
 import deck.core.listChoices
 import deck.core.lyricsFromText
 import deck.core.lyricsTextFromReply
 import deck.core.lyricsUrl
 import deck.core.playlistOptions
+import deck.core.qualityText
 import deck.core.searchRows
 import deck.core.songOptions
 import deck.core.songRows
 import deck.core.songsMatching
 import deck.core.targetOfLink
 import deck.core.webRows
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -162,10 +165,21 @@ class MainActivity : ComponentActivity(), Controls {
     private val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
     private val ask = registerForActivityResult(ActivityResultContracts.RequestPermission()) { readSongs() }
 
+    private val askToNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private var askedToNotify = false
+
+    private var shownSaving: Pair<Int, Int>? = null
+
     /** Twice a second while the app is seen. */
     private val tick = object : Runnable {
         override fun run() {
             player?.let(::showPlayer)
+            // The rows that say what is saved are made here, because a page of YouTube Music is not made anew by itself.
+            val shown = Store.changes to Saver.saving.count
+            if (shown != shownSaving) {
+                shownSaving = shown
+                savingChanged()
+            }
             main.postDelayed(this, 500)
         }
     }
@@ -245,11 +259,19 @@ class MainActivity : ComponentActivity(), Controls {
             return
         }
         val song = songOf(item)
-        val format = (player as? MediaController)?.currentTracks?.groups?.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }?.getTrackFormat(0)
-        val codec = format?.sampleMimeType?.substringAfter('/')?.replace("mp4a-latm", "aac")?.replace("mpeg", "mp3")?.replace("raw", "pcm")?.uppercase()
-        state.playing = Playing(item.mediaId, song.title, song.artist, song.album, song.imageUrl, player.isPlaying,
+        val format = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }?.getTrackFormat(0)
+        // The parts of a stream do not say how they are encoded, but YouTube did.
+        val rate = format?.averageBitrate?.takeIf { it > 0 }?.toDouble() ?: song.videoId?.let(YouTube::knownStream)?.bitsPerSecond ?: format?.bitrate?.toDouble() ?: 0.0
+        val bits = when (format?.pcmEncoding) {
+            C.ENCODING_PCM_16BIT -> 16
+            C.ENCODING_PCM_24BIT -> 24
+            C.ENCODING_PCM_32BIT -> 32
+            else -> 0
+        }
+        val quality = format?.let { qualityText(it.sampleMimeType, rate, it.sampleRate, bits) }
+        state.playing = Playing(item.mediaId, song.title, song.artist, song.album, Store.coverOf(song), player.isPlaying,
             player.playWhenReady && player.playbackState == Player.STATE_BUFFERING, player.playerError?.let(::describe),
-            player.currentPosition.coerceAtLeast(0), player.duration.takeIf { it != C.TIME_UNSET } ?: 0, player.shuffleModeEnabled, player.repeatMode, codec)
+            player.currentPosition.coerceAtLeast(0), player.duration.takeIf { it != C.TIME_UNSET } ?: 0, player.shuffleModeEnabled, player.repeatMode, quality)
         if (state.showsLyrics) loadLyrics(song, state.playing!!.duration)
     }
 
@@ -362,7 +384,7 @@ class MainActivity : ComponentActivity(), Controls {
                 state.open(action.screen)
             }
             is Action.Options -> state.sheets = listOf(SheetPage(action.song.title, songOptions(action, Store.shelf())))
-            is Action.PlaylistOptions -> state.sheets = listOf(SheetPage(action.playlist.name, playlistOptions(action.playlist)))
+            is Action.PlaylistOptions -> state.sheets = listOf(SheetPage(action.playlist.name, playlistOptions(action.playlist, Store.shelf())))
             is Action.PlayNext -> player?.let {
                 if (it.mediaItemCount == 0) play(listOf(action.song), 0, false) else it.addMediaItem(it.currentMediaItemIndex + 1, mediaItem(action.song))
                 say("Plays next.")
@@ -409,6 +431,31 @@ class MainActivity : ComponentActivity(), Controls {
                 state.lookChanged(action.look == Look.Classic)
             }
             Action.OpenPlayer -> state.showsPlayer = true
+            is Action.Save -> {
+                if (Build.VERSION.SDK_INT >= 33 && !askedToNotify) {
+                    askedToNotify = true
+                    askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                Saver.save(this, action.songs)
+                say(if (action.songs.size == 1) "Saving." else "Saving. See Settings for how far it is.")
+            }
+            Action.StopSaving -> Saver.stop()
+            is Action.RemoveSaved -> if (action.asks) {
+                state.question = Ask("Remove all songs from YouTube from this phone?", null, "Remove") { Store.removeSaved(action.songs) }
+            } else {
+                Store.removeSaved(action.songs)
+            }
+            is Action.SetEqualizer -> Store.equalizer = action.gains
+            is Action.SetCrossfade -> Store.crossfade = action.seconds
+            is Action.SetSleep -> {
+                when (action.minutes) {
+                    0 -> Sleep.off()
+                    SleepAfterSong -> Sleep.afterThisSong()
+                    else -> Sleep.after(action.minutes)
+                }
+                state.back()
+            }
+            Action.SendReport -> Report.share(this)
             is Action.SetKeepsPlaying -> Store.keepsPlaying = action.keeps
             is Action.Do -> action.act()
         }
@@ -424,7 +471,7 @@ class MainActivity : ComponentActivity(), Controls {
     private var page: MusicPage? = null
 
     private fun showWeb(card: Card) {
-        page?.let { state.web = webRows(card, it, Store.library) }
+        page?.let { state.web = webRows(card, it, Store.shelf()) }
     }
 
     private fun loadWeb(card: Card) {
@@ -455,6 +502,7 @@ class MainActivity : ComponentActivity(), Controls {
     /** The phone's songs show while typing. YouTube is asked when the user is done. */
     override fun type(query: String) {
         state.query = query
+        lastSearch = null
         requests++
         state.note = null
         state.web = if (query.isBlank() || state.searchFilter != 0) emptyList() else searchRows(songsMatching(Store.phoneSongs, query), null)
@@ -476,12 +524,28 @@ class MainActivity : ComponentActivity(), Controls {
         val own = if (state.searchFilter == 0 && target == null) songsMatching(Store.phoneSongs, query) else emptyList()
         state.web = searchRows(own, null)
         state.note = "Asking YouTube Music\u2026"
+        lastSearch = null
         val youTube = if (target is LinkTarget.Video) InnerTube.radio(target.videoId) else InnerTube.search(query, SearchFilter.entries[state.searchFilter])
         inBackground({ YouTube.page(youTube) }) { result ->
             if (request != requests) return@inBackground
-            state.web = searchRows(own, result.getOrNull())
+            lastSearch = own to result.getOrNull()
+            showFound()
             state.note = result.exceptionOrNull()?.let { it.message ?: "It did not work." } ?: if (state.web.isEmpty()) "Nothing found." else null
         }
+    }
+
+    /** What was found last, for making its rows again when a song of it has been saved. */
+    private var lastSearch: Pair<List<Song>, MusicPage?>? = null
+
+    private fun showFound() {
+        lastSearch?.let { (own, page) -> state.web = searchRows(own, page, Store.shelf()) }
+    }
+
+    /** Songs in sight say whether they are saved. */
+    private fun savingChanged() {
+        val screen = state.screen
+        if (screen is Screen.Web) showWeb(screen.card)
+        if (screen is Screen.Search && state.query.isNotEmpty()) showFound()
     }
 
     // Lyrics
@@ -492,12 +556,14 @@ class MainActivity : ComponentActivity(), Controls {
         state.lyrics = emptyList()
         state.lyricsNote = "Looking for the lyrics\u2026"
         inBackground({
+            val kept = File(cacheDir, "lyrics-" + song.id.replace(Regex("[^A-Za-z0-9_-]"), "_"))
+            if (kept.exists()) return@inBackground kept.readText()
             val connection = URL(lyricsUrl(song.title, song.artist)).openConnection() as HttpURLConnection
             connection.connectTimeout = 20_000
             connection.readTimeout = 20_000
             connection.setRequestProperty("User-Agent", "Deck")
             try {
-                lyricsTextFromReply(connection.inputStream.use { it.readBytes().decodeToString() }, duration / 1000.0)
+                lyricsTextFromReply(connection.inputStream.use { it.readBytes().decodeToString() }, duration / 1000.0)?.also(kept::writeText)
             } finally {
                 connection.disconnect()
             }

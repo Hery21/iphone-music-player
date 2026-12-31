@@ -5,6 +5,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,24 +21,36 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import deck.core.Action
+import deck.core.Button
+import deck.core.Equalizer
 import deck.core.Row as PageRow
 import deck.core.RowKind
 import deck.core.numberOfName
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private val Sunsets = listOf(listOf(0xf2684a, 0xffd23f, 0xfff3d6), listOf(0x7ec8e3, 0x1f55d6, 0xffffff), listOf(0xf7b7cf, 0xa3245c, 0xfff0f5),
     listOf(0xb9e3c6, 0x1b6b50, 0xfffbe6)).map { colors -> colors.map { Color(0xFF000000 or it.toLong()) } }
@@ -90,6 +105,7 @@ fun TapeRow(row: PageRow, playing: String?, act: (Action) -> Unit) {
                 }
             }
         }
+        RowKind.Equalizer -> Faders(Modifier.padding(horizontal = 12.dp), act)
         // A cassette's spine, with a handwritten label.
         RowKind.List -> {
             val colors = tapeColors(row.colors)
@@ -112,15 +128,64 @@ fun TapeRow(row: PageRow, playing: String?, act: (Action) -> Unit) {
         RowKind.Song, RowKind.Action -> Column(press) {
             Row(Modifier.fillMaxWidth().height(if (row.kind == RowKind.Song) 56.dp else 50.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 val song = row.song
-                if (song != null) Cover(song.imageUrl, row.colors, 40.dp)
+                if (song != null) Cover(Store.coverOf(song), row.colors, 40.dp)
                 else Box(Modifier.size(36.dp), Alignment.Center) { Icon(row.icon ?: "songs", palette.accent) }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Words(row.title, 19, if (song != null && song.id == playing) palette.accent else palette.ink, FontWeight.SemiBold)
                     if (row.kind == RowKind.Song) Words(row.detail ?: "Unknown artist", 15, palette.dim)
                 }
-                row.value?.let { Words(it, 15, palette.dim, align = TextAlign.End) }
+                val button = row.button
+                if (button != null) RowButton(button, act) else row.value?.let { Words(it, 15, palette.dim, align = TextAlign.End) }
             }
             Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(palette.line))
+        }
+    }
+}
+
+@Composable
+fun RowButton(button: Button, act: (Action) -> Unit, color: Color = LocalPalette.current.ink) = Box(
+    Modifier.size(44.dp).then(button.action?.let { Modifier.clickable { act(it) } } ?: Modifier), Alignment.Center,
+) { Icon(button.icon, if (button.action != null) color else LocalPalette.current.accent, 20.dp, button.name) }
+
+/** The faders of the equalizer. */
+@Composable
+fun Faders(modifier: Modifier, act: (Action) -> Unit) {
+    val palette = LocalPalette.current
+    var gains by remember(Store.equalizer) { mutableStateOf(Store.equalizer) }
+    Row(modifier.fillMaxWidth().height(200.dp)) {
+        Equalizer.bandNames.forEachIndexed { band, name ->
+            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                val gain = gains[band]
+                Words(if (gain > 0) "+$gain" else "$gain", 14, weight = FontWeight.SemiBold)
+                Canvas(Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = "$name hertz" }.pointerInput(band) {
+                    fun set(y: Float) {
+                        val new = ((0.5f - y / size.height) * 2 * Equalizer.maxGain).roundToInt().coerceIn(-Equalizer.maxGain, Equalizer.maxGain)
+                        gains = gains.toMutableList().also { it[band] = new }
+                        // Heard at once, and kept when the finger is lifted.
+                        EqualizerProcessor.gains = gains
+                    }
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        set(down.position.y)
+                        drag(down.id) {
+                            it.consume()
+                            set(it.position.y)
+                        }
+                        act(Action.SetEqualizer(gains))
+                    }
+                }) {
+                    val x = size.width / 2
+                    val middle = size.height / 2
+                    val y = middle - gain.toFloat() / Equalizer.maxGain * middle * 0.94f
+                    val wide = 6.dp.toPx()
+                    drawRoundRect(palette.line, Offset(x - wide / 2, 0f), Size(wide, size.height), CornerRadius(wide))
+                    drawRect(palette.line, Offset(x - 2 * wide, middle - 1), Size(4 * wide, 3f))
+                    drawRect(palette.accent, Offset(x - wide / 2, minOf(y, middle)), Size(wide, abs(y - middle)))
+                    drawRoundRect(palette.ink, Offset(x - 2.5f * wide, y - 1.2f * wide), Size(5 * wide, 2.4f * wide), CornerRadius(wide * 0.7f))
+                }
+                Words(name, 14, palette.dim, FontWeight.SemiBold)
+            }
         }
     }
 }

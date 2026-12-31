@@ -93,9 +93,9 @@ fun CoverFlow(rows: List<Row>, selected: Int, ground: Color, select: (Int) -> Un
                     transformOrigin = TransformOrigin(0.5f, 0.5f / (1 + Reflected))
                 }.size(size, size * (1 + Reflected))) {
                     val row = rows[index]
-                    Cover(row.song?.imageUrl, row.colors, size, 0.dp)
+                    Cover(row.song?.let(Store::coverOf), row.colors, size, 0.dp)
                     Box(Modifier.fillMaxWidth().height(size * Reflected).clipToBounds()) {
-                        Box(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).graphicsLayer { scaleY = -1f }) { Cover(row.song?.imageUrl, row.colors, size, 0.dp) }
+                        Box(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).graphicsLayer { scaleY = -1f }) { Cover(row.song?.let(Store::coverOf), row.colors, size, 0.dp) }
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ground.copy(alpha = 0.6f), ground))))
                     }
                 }

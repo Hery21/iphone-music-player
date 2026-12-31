@@ -3,12 +3,16 @@ package deck.app
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,7 +23,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -30,7 +37,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,10 +61,12 @@ import deck.core.Row as PageRow
 import deck.core.RowKind
 import deck.core.Screen
 import deck.core.SongFilters
+import deck.core.lettersOf
 import deck.core.numberOfName
 import deck.core.rowsOf
 import deck.core.songsOf
 import deck.core.titleOf
+import kotlinx.coroutines.launch
 
 val Tabs = listOf(Triple("Songs", "songs", Screen.Songs()), Triple("Playlists", "lists", Screen.Playlists),
     Triple("Search", "search", Screen.Search), Triple("Settings", "gear", Screen.Settings))
@@ -94,7 +105,32 @@ fun rowsNow(state: DeckState): List<PageRow> {
     if (screen is Screen.Queue) return state.upNext
     if (screen is Screen.Web || (screen is Screen.Search && state.query.isNotEmpty())) return state.web
     // Drawn again when something it shows has changed.
-    return remember(screen, Store.changes, Store.phoneSongs, Store.isPlaying) { rowsOf(screen, Store.shelf()) }
+    return remember(screen, Store.changes, Store.phoneSongs, Store.isPlaying, Saver.saving, Sleep.text) { rowsOf(screen, Store.shelf()) }
+}
+
+/** Letters at the side of a long list. A finger on them goes to the names that begin so. */
+@Composable
+private fun Letters(letters: List<Pair<String, Int>>, list: LazyListState) {
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxHeight().width(26.dp).pointerInput(letters) {
+        var last = -1
+        fun go(y: Float) {
+            val row = letters[(y / size.height * letters.size).toInt().coerceIn(letters.indices)].second
+            if (row != last) scope.launch { list.scrollToItem(row) }
+            last = row
+        }
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            down.consume()
+            go(down.position.y)
+            drag(down.id) {
+                it.consume()
+                go(it.position.y)
+            }
+        }
+    }, Arrangement.SpaceEvenly, Alignment.CenterHorizontally) {
+        for ((letter, _) in letters) Words(letter, 12, LocalPalette.current.dim, FontWeight.SemiBold)
+    }
 }
 
 /** Whether the page is the row of covers, and has any. */
@@ -121,8 +157,13 @@ private fun Pages(state: DeckState, controls: Controls) {
         state.note?.takeIf { screen is Screen.Web || screen is Screen.Search }?.let { Words(it, 17, palette.dim, lines = 6, modifier = Modifier.padding(16.dp, 8.dp)) }
         if (showsCovers(state, rows)) CoverFlow(rows, state.selected.coerceIn(rows.indices), palette.background, { state.selected = it },
             { index -> rows[index].action?.let(controls::act) }, Modifier.weight(1f))
-        else LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            itemsIndexed(rows) { _, row -> TapeRow(row, state.playing?.id, controls::act) }
+        else Row(Modifier.weight(1f)) {
+            val list = key(screen) { rememberLazyListState() }
+            LazyColumn(Modifier.weight(1f).fillMaxHeight(), list) {
+                itemsIndexed(rows) { _, row -> TapeRow(row, state.playing?.id, controls::act) }
+            }
+            val letters = remember(screen, rows) { lettersOf(screen, rows) }
+            if (letters.isNotEmpty()) Letters(letters, list)
         }
         if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0) return@Column
         state.playing?.let { MiniPlayer(it, state, controls) }

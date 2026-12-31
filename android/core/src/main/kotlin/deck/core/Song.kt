@@ -41,11 +41,17 @@ class Song(
         if (loudness != 0.0) put("loudness", JsonPrimitive(loudness))
     }
 
+    /** For keeping a song as text: see [fromText]. */
+    fun toText(): String = toJson().toString()
+
     override fun equals(other: Any?) = other is Song && other.id == id
     override fun hashCode() = id.hashCode()
     override fun toString() = "$title ($id)"
 
     companion object {
+        /** From [toText]. */
+        fun fromText(text: String?): Song? = text?.let { fromJson(jsonOrNull(it)) }
+
         fun youTube(videoId: String, title: String) = Song("youtube:$videoId", title)
 
         /** Null without ID or title. */

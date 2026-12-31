@@ -11,26 +11,22 @@ android {
         applicationId = "io.github.hery21.deck"
         minSdk = 31
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
+        // The address of a server that stands for YouTube, for the test in the emulator. Never set for an app that is given to people.
+        val standIn = providers.gradleProperty("deckStandIn").getOrElse("")
+        buildConfigField("String", "STAND_IN", "\"$standIn\"")
+        manifestPlaceholders["cleartext"] = standIn.isNotEmpty()
     }
     buildFeatures.compose = true
-    // The key is never in this repository. Its four values are in ~/.gradle/gradle.properties of the computer that has it: see docs/android.md.
-    val keyFile = providers.gradleProperty("DECK_KEY_FILE").orNull
-    if (keyFile != null) {
-        signingConfigs.create("deck") {
-            storeFile = file(keyFile)
-            storePassword = providers.gradleProperty("DECK_KEY_STORE_PASSWORD").get()
-            keyAlias = providers.gradleProperty("DECK_KEY_ALIAS").get()
-            keyPassword = providers.gradleProperty("DECK_KEY_PASSWORD").get()
-        }
-    }
+    buildFeatures.buildConfig = true
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName(if (keyFile != null) "deck" else "debug")
+            // Only for trying it out. What is given to people is signed anew: see tools/sign.sh.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {
