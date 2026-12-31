@@ -126,7 +126,7 @@ static const CGFloat BarHeight = 24, MenuRow = 28;
     // The menu leads to songs, albums and artists.
     self.filters.hidden = !isSearch;
     if (isSearch) {
-        self.filters.frame = CGRectMake(0, y + 4, width, 28);
+        self.filters.frame = CGRectMake(0, y + 4, width, 30);
         y += 38;
     }
     self.preview.hidden = !isMenu;

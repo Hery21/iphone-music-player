@@ -6,6 +6,7 @@
 #import "PLEqualizer.h"
 #import "PLEqualizerTap.h"
 #import "PLLibrary.h"
+#import "PLLook.h"
 #import "PLLyrics.h"
 #import "PLPictures.h"
 #import "PLPlayer.h"
@@ -185,6 +186,19 @@ void PLRunDemo(UIWindow *window) {
             [steps addObject:^{ [root selectTab:1]; }];
             shoot(named(@"6-search"), ^{ [root selectTab:2]; });
             shoot(named(@"7-found"), ^{ root.page.changeQuery(@"mira", NO); });
+            [steps addObject:^{
+                // The filters can be moved sideways only.
+                NSMutableArray<UIView *> *views = [NSMutableArray arrayWithObject:root.view];
+                while (views.count) {
+                    UIView *view = views.lastObject;
+                    [views removeLastObject];
+                    [views addObjectsFromArray:view.subviews];
+                    if (![view isKindOfClass:[PLFilterBar class]] || view.hidden) continue;
+                    UIScrollView *bar = (UIScrollView *)view;
+                    BOOL isStill = bar.contentSize.height <= bar.bounds.size.height && bar.contentOffset.y == 0 && bar.bounds.size.height >= 30;
+                    if (!isStill) PLLog(@"FAILED: the filters of %@ can be dragged up and down", prefix);
+                }
+            }];
             [steps addObject:^{ root.page.changeQuery(@"", NO); }];
             shoot(named(@"8-settings"), ^{ [root selectTab:3]; });
             shoot(named(@"9-equalizer"), ^{ root.page.rows[3].action(); });

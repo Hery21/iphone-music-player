@@ -320,9 +320,18 @@ UIEdgeInsets PLDemoInsets = { 20, 0, 0, 0 };
         x += width + 6;
         [self addSubview:button];
     }
-    self.contentSize = CGSizeMake(MAX(0, x - 6), height);
+    // No height: a bar that is a little lower than its keys could otherwise be dragged up and down.
+    self.contentSize = CGSizeMake(MAX(0, x - 6), 0);
+    self.alwaysBounceVertical = NO;
     // Bars get their size later than their keys.
-    dispatch_async(dispatch_get_main_queue(), ^{ [self scrollRectToVisible:chosen animated:NO]; });
+    CGFloat left = CGRectGetMinX(chosen), right = CGRectGetMaxX(chosen);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        CGFloat width = self.bounds.size.width, at = self.contentOffset.x;
+        if (width <= 0) return;
+        if (right + self.contentInset.right > at + width) at = right + self.contentInset.right - width;
+        if (left - self.contentInset.left < at) at = left - self.contentInset.left;
+        self.contentOffset = CGPointMake(at, 0);
+    });
 }
 
 - (void)filterWasPicked:(UIButton *)button {

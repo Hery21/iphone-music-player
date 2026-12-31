@@ -24,3 +24,5 @@ proven. OldTube's [list](https://github.com/Hery21/yt-old-idevice/blob/main/docs
 - `valueForKey:` on an array gives NSNull where a value is missing, and asking NSNull for another key crashes. The list of next songs did so when
   only its note "Nothing comes after this song" was there. Compare rows one by one.
 - YouTube's robot check (LOGIN_REQUIRED, "not a bot") is about the phone's connection, not the song. Going on to the next song only asks again.
+- A bar that scrolls sideways can also be dragged up and down as soon as its content is higher than the bar, even by 2 points (reported by the user
+  in Classic's Search). Give such a scroll view a content height of 0.
