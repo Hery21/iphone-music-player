@@ -11,11 +11,12 @@ shoot() { adb exec-out screencap -p > "$out/$1.png"; }
 place_of() { # the middle of what shows this text, or is called so
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
     local bounds
-    bounds=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | head -1 | grep -oE 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ')
+    bounds=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | ${PICK:-head} -1 | grep -oE 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ')
     [ -n "$bounds" ] || { echo "Not on the screen: $1" >&2; return 1; }
     set -- $bounds
     echo "$((($1 + $3) / 2)) $((($2 + $4) / 2))"
 }
+# PICK=tail before it takes the last one of that name.
 tap() { local place; place=$(place_of "$1") || return 1; adb shell input tap $place; sleep 1; }
 hold() { local place; place=$(place_of "$1") || return 1; adb shell input swipe $place $place 900; sleep 1; }
 shows() { place_of "$1" >/dev/null; }
@@ -88,7 +89,7 @@ shoot 16-classic-opened
 tap Menu
 check "Cover Flow opens in Classic" "tap 'Cover Flow'"
 turn; shoot 17-classic-covers
-check "the middle opens the album" "tap Choose && sleep 1"
+check "the middle opens the album" "tap Choose && ! shows 'Cover Flow'"
 shoot 18-classic-album
 tap Menu; tap Menu
 check "a song plays in Classic" "tap Songs && tap Alpha && plays Alpha"
@@ -97,11 +98,11 @@ turn; shoot 20-classic-volume
 sleep 3; tap Choose; sleep 3; shoot 21-classic-lyrics
 tap Menu; tap Menu; hold Alpha; shoot 22-classic-options
 tap Menu; tap Menu
-check "Wheel can be chosen" "tap Settings && tap Player && shows Tape && tap Player && shows Wheel"
+check "Wheel can be chosen" "tap Settings && tap Player && tap Wheel && shows Menu"
 shoot 23-wheel-settings
-tap Songs; shoot 24-wheel-songs
+tap Songs; PICK=tail tap Songs; shoot 24-wheel-songs
 tap 'Cover Flow'; shoot 25-wheel-covers
-tap Songs; tap Alpha; sleep 1; shoot 26-wheel-playing
+PICK=tail tap Songs; tap Alpha; sleep 1; shoot 26-wheel-playing
 adb shell cmd uimode night no >/dev/null
 adb logcat -d -b crash > $out/crash.txt
 adb logcat -d -s Deck:V > $out/log.txt

@@ -43,6 +43,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +87,11 @@ fun WheelLook(state: DeckState, controls: Controls) = BoxWithConstraints(Modifie
     // Each page has a list of its own, which goes to the chosen row when the page is shown again.
     val list = key(state.screen, state.depth, sheet) { rememberLazyListState() }
     val words = rememberLazyListState()
+    // Compose takes two references to a function inside this one for the same, whatever they caught. So the functions below must
+    // not catch the rows and the list of the page that was there when they were made, but ask for the present ones.
+    val shownRows by rememberUpdatedState(rows)
+    val shownList by rememberUpdatedState(list)
+    val shownCovers by rememberUpdatedState(covers)
 
     fun turn(steps: Int) {
         focus.clearFocus()
@@ -95,11 +101,11 @@ fun WheelLook(state: DeckState, controls: Controls) = BoxWithConstraints(Modifie
             else -> {
                 var from = state.selected
                 // After scrolling with a finger, the wheel goes on where the user is looking.
-                val seen = list.layoutInfo.visibleItemsInfo
-                if (!covers && seen.isNotEmpty() && (from < seen.first().index - 1 || from > seen.last().index + 1)) {
+                val seen = shownList.layoutInfo.visibleItemsInfo
+                if (!shownCovers && seen.isNotEmpty() && (from < seen.first().index - 1 || from > seen.last().index + 1)) {
                     from = if (steps > 0) seen.first().index - 1 else seen.last().index + 1
                 }
-                state.selected = (from + steps).coerceIn(0, maxOf(0, rows.lastIndex))
+                state.selected = (from + steps).coerceIn(0, maxOf(0, shownRows.lastIndex))
             }
         }
     }
@@ -107,20 +113,20 @@ fun WheelLook(state: DeckState, controls: Controls) = BoxWithConstraints(Modifie
     fun press(key: WheelKey) {
         focus.clearFocus()
         when (key) {
-            WheelKey.Menu -> if (state.canGoBack && (state.showsPlayer || state.depth > 1 || sheet != null)) state.back()
-                else if (!isClassic) state.selectTab((state.tab + 1) % 4)
+            WheelKey.Menu -> if (state.canGoBack && (state.showsPlayer || state.depth > 1 || state.sheets.isNotEmpty())) state.back()
+                else if (Store.look == Look.Wheel) state.selectTab((state.tab + 1) % 4)
             WheelKey.Previous -> controls.previous()
             WheelKey.Next -> controls.next()
             WheelKey.Play -> controls.toggle()
             WheelKey.Centre -> if (state.showsPlayer) state.showsLyrics = !state.showsLyrics
-                else rows.getOrNull(state.selected)?.let { actionOf(it) }?.let(controls::act)
+                else shownRows.getOrNull(state.selected)?.let { actionOf(it) }?.let(controls::act)
         }
     }
 
     fun hold(key: WheelKey): Boolean {
         if (state.showsPlayer) return false
         if (key == WheelKey.Centre) {
-            controls.act(rows.getOrNull(state.selected)?.hold ?: return false)
+            controls.act(shownRows.getOrNull(state.selected)?.hold ?: return false)
             return true
         }
         if (key != WheelKey.Play || state.playing == null) return false

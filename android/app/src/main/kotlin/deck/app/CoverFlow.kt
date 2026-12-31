@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
@@ -82,17 +83,19 @@ fun CoverFlow(rows: List<Row>, selected: Int, ground: Color, select: (Int) -> Un
                 // As far away as the depth says, seen from 3.2 covers in front.
                 val far = (3.2 / (3.2 - place.depth)).toFloat()
                 Column(Modifier.offset(y = top).zIndex(-abs(distance)).graphicsLayer {
-                    translationX = (place.x * pixels).toFloat() * far
+                    // Each cover is seen from straight in front of itself, so those at the sides are moved up to the middle one.
+                    translationX = ((place.x * far - 0.06 * distance.coerceIn(-1f, 1f)) * pixels).toFloat()
                     rotationY = (place.angle * 180 / PI).toFloat()
                     scaleX = far
                     scaleY = far
-                    cameraDistance = 12f
+                    // Android counts in inches of 72 pixels.
+                    cameraDistance = 3.2f * pixels / 72
                     transformOrigin = TransformOrigin(0.5f, 0.5f / (1 + Reflected))
                 }.size(size, size * (1 + Reflected))) {
                     val row = rows[index]
                     Cover(row.song?.imageUrl, row.colors, size, 0.dp)
                     Box(Modifier.fillMaxWidth().height(size * Reflected).clipToBounds()) {
-                        Box(Modifier.graphicsLayer { scaleY = -1f }.align(Alignment.TopStart).offset(y = 0.dp)) { Cover(row.song?.imageUrl, row.colors, size, 0.dp) }
+                        Box(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).graphicsLayer { scaleY = -1f }) { Cover(row.song?.imageUrl, row.colors, size, 0.dp) }
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(ground.copy(alpha = 0.6f), ground))))
                     }
                 }
