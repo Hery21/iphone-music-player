@@ -286,6 +286,8 @@ class PlaybackService : MediaSessionService() {
 
     /** Another song is there. */
     private fun afterChange() {
+        // The same song may come again later, and then more must follow it again.
+        if (player.currentMediaItem?.mediaId != extended) extended = null
         keepQueue()
         extend()
     }

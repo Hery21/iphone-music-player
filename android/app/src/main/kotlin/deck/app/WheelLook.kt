@@ -14,6 +14,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -250,7 +252,8 @@ private fun Tabs(state: DeckState) = Row(Modifier.fillMaxWidth().height(52.dp)) 
 }
 
 @Composable
-private fun Chips(names: List<String>, chosen: Int, choose: (Int) -> Unit) = Row(Modifier.fillMaxWidth().padding(8.dp, 5.dp), Arrangement.spacedBy(5.dp)) {
+private fun Chips(names: List<String>, chosen: Int, choose: (Int) -> Unit) =
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp, 5.dp), Arrangement.spacedBy(5.dp)) {
     val palette = LocalPalette.current
     names.forEachIndexed { index, name ->
         val on = index == chosen

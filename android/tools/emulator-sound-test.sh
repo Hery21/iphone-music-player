@@ -19,7 +19,9 @@ keys=build/keys; rm -rf $keys; mkdir -p $keys
 printf 'DECK_KEY_STORE_PASSWORD=rehearsal\n' > $keys/deck-signing.properties
 keytool -genkeypair -keystore $keys/deck-signing.keystore -storetype PKCS12 -alias deck -keyalg RSA -keysize 2048 -validity 100 -dname CN=Test -storepass rehearsal >/dev/null 2>&1
 signer=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
-$signer rotate --out $keys/lineage --old-signer --ks ~/.android/debug.keystore --ks-pass pass:android --new-signer --ks $keys/deck-signing.keystore --ks-pass pass:rehearsal
+# Gradle puts it into one of these.
+old=$(ls ~/.android/debug.keystore ~/.config/.android/debug.keystore 2>/dev/null | head -1)
+$signer rotate --out $keys/lineage --old-signer --ks "$old" --ks-pass pass:android --new-signer --ks $keys/deck-signing.keystore --ks-pass pass:rehearsal
 DECK_KEY_DIR=$keys DECK_LINEAGE=$keys/lineage tools/sign.sh app/build/outputs/apk/release/app-release.apk build/signed.apk
 check "a version with the new key installs as an update" "adb install -r build/signed.apk"
 adb shell am start -W -n $app/deck.app.MainActivity >/dev/null; sleep 3
@@ -32,10 +34,12 @@ check "a song is saved" "tap 'Save to this phone' && waits 'Saved .Stream One.' 
 shoot s2-saved
 check "a stream plays" "tap 'Stream Two' && plays 'Stream Two'"
 sleep 2; shoot s3-stream
+check "the keyboard is gone" "! adb shell dumpsys input_method | grep -q 'mInputShown=true'"
 tap Close
 check "one song fades into the next, which plays on" "tap 'Stream One' && plays 'Stream One' && waits 'Fading for' 25 && plays 'Stream Two'"
 shoot s4-after-fade
-tap Settings; shoot s5-settings
+check "more songs follow the last one again" "shows 'Stream One'"
+tap Close; tap Settings; shoot s5-settings
 check "the equalizer can be set while a song plays" "tap Equalizer && tap 'More bass' && shows On && session | grep -qE 'state=(PLAYING|3)'"
 shoot s6-equalizer
 tap Back; tap 'Songs from YouTube'; shoot s7-saved-page; tap Back

@@ -3,6 +3,8 @@ package deck.app
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -50,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -96,6 +99,15 @@ fun DeckScreen(state: DeckState, controls: Controls) {
         }
     }
     BackHandler(state.canGoBack) { state.back() }
+    // The keyboard belongs to the page where the user typed.
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(state.showsPlayer, state.tab, state.depth, state.sheets) {
+        if (state.question == null) {
+            focus.clearFocus(true)
+            keyboard?.hide()
+        }
+    }
 }
 
 /** The rows of the present page. */
@@ -182,7 +194,8 @@ private fun Pages(state: DeckState, controls: Controls) {
 @Composable
 private fun Filters(names: List<String>, chosen: Int, choose: (Int) -> Unit) {
     val palette = LocalPalette.current
-    Row(Modifier.padding(16.dp, 4.dp, 16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // With large letters they may be wider than the phone.
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp, 4.dp, 16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         names.forEachIndexed { index, name ->
             val on = index == chosen
             Box(Modifier.height(38.dp).clip(RoundedCornerShape(4.dp)).background(if (on) palette.accent else palette.key).clickable { choose(index) }
@@ -195,12 +208,14 @@ private fun Filters(names: List<String>, chosen: Int, choose: (Int) -> Unit) {
 fun SearchField(state: DeckState, controls: Controls) {
     val palette = LocalPalette.current
     val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     Box(Modifier.padding(16.dp, 2.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (palette.look == Look.Tape) palette.key else palette.line).padding(16.dp, if (palette.look == Look.Tape) 12.dp else 7.dp)) {
         if (state.query.isEmpty()) Words("Song, artist or YouTube link", 19, palette.dim)
         BasicTextField(state.query, controls::type, Modifier.fillMaxWidth(), textStyle = TextStyle(color = palette.ink, fontSize = 19.sp, fontFamily = palette.family),
             singleLine = true, cursorBrush = SolidColor(palette.accent), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = {
                 focus.clearFocus()
+                keyboard?.hide()
                 controls.act(Action.Search(state.query))
             }))
     }
