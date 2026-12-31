@@ -1,5 +1,6 @@
 package deck.app
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,7 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -32,11 +37,34 @@ import deck.core.Row as PageRow
 import deck.core.RowKind
 import deck.core.numberOfName
 
+private val Sunsets = listOf(listOf(0xf2684a, 0xffd23f, 0xfff3d6), listOf(0x7ec8e3, 0x1f55d6, 0xffffff), listOf(0xf7b7cf, 0xa3245c, 0xfff0f5),
+    listOf(0xb9e3c6, 0x1b6b50, 0xfffbe6)).map { colors -> colors.map { Color(0xFF000000 or it.toLong()) } }
+
+/** Stands for a missing cover in Wheel and Classic. */
+@Composable
+private fun Sunset(number: UInt) = Canvas(Modifier.fillMaxSize()) {
+    val (sky, sun, wave) = Sunsets[(number % 4u).toInt()]
+    scale(size.width / 100, pivot = Offset.Zero) {
+        drawRect(sky, size = Size(100f, 100f))
+        drawCircle(sun, 27f, Offset(62f, 42f))
+        for ((y, height, color) in listOf(Triple(70f, 16f, wave), Triple(84f, 14f, sun))) {
+            drawPath(Path().apply {
+                moveTo(0f, y)
+                quadraticTo(25f, y - height, 50f, y)
+                quadraticTo(75f, y + height, 100f, y)
+                lineTo(100f, 100f)
+                lineTo(0f, 100f)
+                close()
+            }, color)
+        }
+    }
+}
+
 /** A cover, over the stripes of its cassette, which stand for a missing one. */
 @Composable
 fun Cover(url: String?, colors: UInt, size: Dp, corner: Dp = 4.dp) = Box(Modifier.size(size).clip(RoundedCornerShape(corner))) {
     val stripes = tapeColors(colors)
-    Column(Modifier.fillMaxSize()) {
+    if (LocalPalette.current.look != Look.Tape) Sunset(colors) else Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().weight(0.34f).background(stripes[0]))
         Box(Modifier.fillMaxWidth().weight(0.26f).background(stripes[1]))
         Box(Modifier.fillMaxWidth().weight(0.4f).background(stripes[2]))

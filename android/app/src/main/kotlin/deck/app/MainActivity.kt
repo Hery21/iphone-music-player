@@ -3,6 +3,7 @@ package deck.app
 import android.Manifest
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -14,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.media3.common.C
@@ -54,9 +56,12 @@ data class Playing(
     val problem: String?, val position: Long, val duration: Long, val isShuffled: Boolean, val repeat: Int, val quality: String?,
 )
 
+/** The place of the menu's pages, after those of the tabs. */
+const val MenuTab = 4
+
 /** What the screens show. It outlives a turned phone, as the activity is not made anew then. */
 class DeckState {
-    private var stacks by mutableStateOf(listOf(Screen.Songs(), Screen.Playlists, Screen.Search, Screen.Settings).map { listOf<Screen>(it) })
+    private var stacks by mutableStateOf(listOf(Screen.Songs(), Screen.Playlists, Screen.Search, Screen.Settings, Screen.Menu).map { listOf<Screen>(it) })
     var tab by mutableIntStateOf(0)
         private set
     val screen get() = stacks[tab].last()
@@ -80,7 +85,24 @@ class DeckState {
 
     var onScreen: (Screen) -> Unit = {}
 
-    val canGoBack get() = showsPlayer || depth > 1 || tab != 0
+    val canGoBack get() = sheets.isNotEmpty() || showsPlayer || depth > 1 || (tab != 0 && tab != MenuTab)
+
+    /** For the wheel: which row of each open page is chosen. */
+    private val chosen = mutableStateMapOf<String, Int>()
+    private val place get() = sheets.lastOrNull()?.let { "sheet ${System.identityHashCode(it)}" } ?: "$tab $depth"
+    var selected: Int
+        get() = chosen[place] ?: 0
+        set(value) {
+            chosen[place] = value
+        }
+
+    /** Classic has a menu in place of tabs. The settings stay open, as that is where the look is changed. */
+    fun lookChanged(isClassic: Boolean) {
+        if (isClassic == (tab == MenuTab)) return
+        if (isClassic) show(MenuTab, listOf(Screen.Menu, Screen.Settings)) else show(3, listOf(Screen.Settings))
+    }
+
+    fun startAtMenu() = show(MenuTab, listOf(Screen.Menu))
 
     private fun show(tab: Int, stack: List<Screen>) {
         this.tab = tab
@@ -91,11 +113,19 @@ class DeckState {
     }
 
     fun selectTab(index: Int) = show(index, if (index == tab) stacks[index].take(1) else stacks[index])
-    fun open(screen: Screen) = show(tab, stacks[tab] + screen)
-    fun replace(screen: Screen) = show(tab, stacks[tab].dropLast(1) + screen)
+    fun open(screen: Screen) {
+        chosen.remove("$tab ${depth + 1}")
+        show(tab, stacks[tab] + screen)
+    }
+
+    fun replace(screen: Screen) {
+        chosen.remove("$tab $depth")
+        show(tab, stacks[tab].dropLast(1) + screen)
+    }
 
     fun back() {
         when {
+            sheets.isNotEmpty() -> sheets = sheets.dropLast(1)
             showsLyrics -> showsLyrics = false
             showsPlayer -> showsPlayer = false
             depth > 1 -> show(tab, stacks[tab].dropLast(1))
@@ -117,6 +147,7 @@ interface Controls {
     fun song(): Song?
     fun type(query: String)
     fun filterSearch(filter: Int)
+    fun volume(steps: Int)
 }
 
 class MainActivity : ComponentActivity(), Controls {
@@ -145,6 +176,7 @@ class MainActivity : ComponentActivity(), Controls {
         val bars = if (Store.isLight) SystemBarStyle.light(0, 0) else SystemBarStyle.dark(0)
         enableEdgeToEdge(bars, bars)
         state.onScreen = ::load
+        if (Store.look == Look.Classic) state.startAtMenu()
         setContent { DeckScreen(state, this) }
         if (!maySeeSongs()) ask.launch(permission)
     }
@@ -205,6 +237,7 @@ class MainActivity : ComponentActivity(), Controls {
 
     private fun showPlayer(player: Player) {
         val item = player.currentMediaItem
+        Store.isPlaying = item != null
         if (item == null) {
             state.playing = null
             state.showsPlayer = false
@@ -290,6 +323,20 @@ class MainActivity : ComponentActivity(), Controls {
         }
     }
 
+    override fun volume(steps: Int) {
+        val audio = getSystemService(AudioManager::class.java)
+        val most = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        // The wheel is finer than the phone's volume, so small turns are kept until they are enough for a step.
+        volumeRest += steps * most * 0.03f
+        val change = volumeRest.toInt()
+        volumeRest -= change
+        val volume = (audio.getStreamVolume(AudioManager.STREAM_MUSIC) + change).coerceIn(0, most)
+        if (change != 0) audio.setStreamVolume(AudioManager.STREAM_MUSIC, volume, 0)
+        say("Volume ${volume * 100 / most}%")
+    }
+
+    private var volumeRest = 0f
+
     override fun song() = player?.currentMediaItem?.let(::songOf)
 
     private fun play(songs: List<Song>, index: Int, shuffled: Boolean) {
@@ -357,6 +404,11 @@ class MainActivity : ComponentActivity(), Controls {
                 val bars = if (action.light) SystemBarStyle.light(0, 0) else SystemBarStyle.dark(0)
                 enableEdgeToEdge(bars, bars)
             }
+            is Action.SetLook -> {
+                Store.look = action.look
+                state.lookChanged(action.look == Look.Classic)
+            }
+            Action.OpenPlayer -> state.showsPlayer = true
             is Action.SetKeepsPlaying -> Store.keepsPlaying = action.keeps
             is Action.Do -> action.act()
         }

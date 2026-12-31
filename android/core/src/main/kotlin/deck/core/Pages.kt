@@ -6,7 +6,12 @@ package deck.core
  */
 
 sealed interface Screen {
+    /** `filter` is a place in [SongFilters]. */
     data class Songs(val filter: Int = 0) : Screen
+    /** The way to everything else, for a look without tabs. */
+    data object Menu : Screen
+    /** What plays next. The app makes its rows, because only the player knows. */
+    data object Queue : Screen
     data object Playlists : Screen
     /** An album or artist of the phone's songs. */
     data class Group(val isAlbum: Boolean, val name: String) : Screen
@@ -37,6 +42,9 @@ sealed interface Action {
     data class Radio(val song: Song) : Action
     data class Search(val query: String) : Action
     data object ForgetSearches : Action
+    /** Tape, Wheel or Classic. */
+    data class SetLook(val look: Int) : Action
+    data object OpenPlayer : Action
     data class SetLight(val light: Boolean) : Action
     data class SetKeepsPlaying(val keeps: Boolean) : Action
     /** Something that only the app knows how to do, such as jumping in the player's list. */
@@ -61,11 +69,14 @@ data class Row(
     val hold: Action? = null,
     val choices: kotlin.collections.List<Pair<String, Action>> = emptyList(),
     val choice: Int = 0,
+    /** Leads to another page. */
+    val opens: Boolean = false,
 )
 
 /** Everything the pages are made of. */
 class Shelf(val phoneSongs: kotlin.collections.List<Song>, val library: Library, val searches: kotlin.collections.List<String> = emptyList(),
-    val isLight: Boolean = false, val keepsPlaying: Boolean = true)
+    val isLight: Boolean = false, val keepsPlaying: Boolean = true,
+    val look: Int = 0, val isPlaying: Boolean = false)
 
 private fun note(text: String) = Row(RowKind.Note, text)
 private fun action(title: String, icon: String, action: Action) = Row(RowKind.Action, title, icon = icon, action = action)
@@ -80,15 +91,20 @@ fun songRows(songs: kotlin.collections.List<Song>) = songs.indices.map { songRow
 
 private fun listRow(title: String, songs: kotlin.collections.List<Song>, screen: Screen, detail: String? = null, hold: Action? = null) =
     Row(RowKind.List, title, detail ?: countText(songs.size, "song"), songs.size.toString(), song = songs.firstOrNull(),
-        colors = numberOfName(title), action = Action.Open(screen), hold = hold)
+        colors = numberOfName(title), action = Action.Open(screen), hold = hold, opens = true)
 
 fun cardRow(card: Card, hold: Boolean = false) = Row(RowKind.List, card.title, card.subtitle, imageUrl = card.imageUrl,
-    colors = numberOfName(card.title), action = Action.Open(Screen.Web(card)), hold = if (hold) Action.Keep(card, false) else null)
+    colors = numberOfName(card.title), action = Action.Open(Screen.Web(card)), hold = if (hold) Action.Keep(card, false) else null, opens = true)
 
-val SongFilters = listOf("Songs", "Albums", "Artists")
+/** The last one shows the albums as a row of covers. */
+val SongFilters = listOf("Songs", "Albums", "Artists", "Cover Flow")
+
+val Looks = listOf("Tape", "Wheel", "Classic")
 
 fun titleOf(screen: Screen, shelf: Shelf): String = when (screen) {
     is Screen.Songs -> "Songs"
+    Screen.Menu -> "Deck"
+    Screen.Queue -> "Up next"
     Screen.Playlists -> "Playlists"
     is Screen.Group -> screen.name
     is Screen.Kept -> when (screen.kind) {
@@ -116,7 +132,7 @@ fun rowsOf(screen: Screen, shelf: Shelf): kotlin.collections.List<Row> = when (s
     is Screen.Songs -> when {
         shelf.phoneSongs.isEmpty() -> listOf(note("No songs on this phone yet. Copy some into its Music folder, or use Search."))
         screen.filter == 0 -> songRows(shelf.phoneSongs)
-        screen.filter == 1 -> albumsOf(shelf.phoneSongs).map { listRow(it.name, it.songs, Screen.Group(true, it.name), it.detail) }
+        screen.filter == 1 || screen.filter == 3 -> albumsOf(shelf.phoneSongs).map { listRow(it.name, it.songs, Screen.Group(true, it.name), it.detail) }
         else -> artistsOf(shelf.phoneSongs).map { listRow(it.name, it.songs, Screen.Group(false, it.name)) }
     }
     Screen.Playlists -> playlistRows(shelf)
@@ -128,8 +144,22 @@ fun rowsOf(screen: Screen, shelf: Shelf): kotlin.collections.List<Row> = when (s
     is Screen.Group, is Screen.Kept -> songsOf(screen, shelf).let { if (it.isEmpty()) listOf(note("Nothing here yet.")) else songRows(it) }
     Screen.Search -> searchStartRows(shelf)
     Screen.Settings -> settingsRows(shelf)
-    // Made from YouTube's reply: see webRows.
-    is Screen.Web -> emptyList()
+    Screen.Menu -> menuRows(shelf)
+    // Made from YouTube's reply, see webRows, and from the player's list.
+    is Screen.Web, Screen.Queue -> emptyList()
+}
+
+private fun menuRows(shelf: Shelf): kotlin.collections.List<Row> {
+    fun open(title: String, icon: String, screen: Screen) = action(title, icon, Action.Open(screen)).copy(opens = true)
+    val rows = mutableListOf(
+        open("Playlists", "lists", Screen.Playlists), open("Cover Flow", "songs", Screen.Songs(3)), open("Songs", "songs", Screen.Songs()),
+        open("Albums", "songs", Screen.Songs(1)), open("Artists", "person", Screen.Songs(2)), open("Search", "search", Screen.Search),
+        open("Settings", "gear", Screen.Settings),
+    )
+    val songs = shelf.phoneSongs
+    if (songs.isNotEmpty()) rows += action("Shuffle Songs", "shuffle", Action.Play(songs, songs.indices.random(), true))
+    if (shelf.isPlaying) rows += action("Now Playing", "play", Action.OpenPlayer).copy(opens = true)
+    return rows
 }
 
 private fun playlistRows(shelf: Shelf): kotlin.collections.List<Row> {
@@ -170,10 +200,12 @@ fun webRows(card: Card, page: MusicPage, library: Library): kotlin.collections.L
 }
 
 private fun settingsRows(shelf: Shelf) = listOf(
+    Row(RowKind.Choice, "Player", choices = Looks.mapIndexed { index, name -> name to Action.SetLook(index) }, choice = shelf.look),
     Row(RowKind.Choice, "Colours", choices = listOf("Dark" to Action.SetLight(false), "Light" to Action.SetLight(true)), choice = if (shelf.isLight) 1 else 0),
     Row(RowKind.Choice, "After the last song", choices = listOf("More songs" to Action.SetKeepsPlaying(true), "Stop" to Action.SetKeepsPlaying(false)),
         choice = if (shelf.keepsPlaying) 0 else 1),
     note("Hold a song for more: play it next, add it to a playlist. Paste a YouTube link into Search to open it."),
+    note("Wheel and Classic: turn to move, press the middle to choose and hold it for more, press Menu to go back. While a song plays, turning changes the volume, and the middle shows the lyrics."),
     note("Lyrics come from lrclib.net."),
 )
 

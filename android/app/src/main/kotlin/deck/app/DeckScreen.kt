@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import deck.core.Action
 import deck.core.Library
 import deck.core.Row as PageRow
+import deck.core.RowKind
 import deck.core.Screen
 import deck.core.SongFilters
 import deck.core.numberOfName
@@ -56,24 +57,25 @@ import deck.core.rowsOf
 import deck.core.songsOf
 import deck.core.titleOf
 
-private val Tabs = listOf(Triple("Songs", "songs", Screen.Songs()), Triple("Playlists", "lists", Screen.Playlists),
+val Tabs = listOf(Triple("Songs", "songs", Screen.Songs()), Triple("Playlists", "lists", Screen.Playlists),
     Triple("Search", "search", Screen.Search), Triple("Settings", "gear", Screen.Settings))
 
 val SearchFilters = listOf("Songs", "Albums", "Artists", "Playlists")
 
 @Composable
 fun DeckScreen(state: DeckState, controls: Controls) {
-    val palette = if (Store.isLight) Palette.Light else Palette.Dark
+    val palette = Palette.of(Store.look, Store.isLight)
+    val isTape = Store.look == Look.Tape
     CompositionLocalProvider(LocalPalette provides palette) {
         Box(Modifier.fillMaxSize().background(palette.background)) {
-            Pages(state, controls)
+            if (isTape) Pages(state, controls) else WheelLook(state, controls)
             val playing = state.playing
-            if (playing != null && state.showsPlayer) {
+            if (isTape && playing != null && state.showsPlayer) {
                 val isFavourite = Store.changes.let { controls.song()?.let { Store.library.has(it, Library.Kept.Favourites) } == true }
                 NowPlaying(playing, state.upNext, isFavourite, controls, controls::act, { state.showsLyrics = true }) { state.showsPlayer = false }
                 if (state.showsLyrics) Lyrics(playing, state.lyrics, state.lyricsNote, controls) { state.showsLyrics = false }
             }
-            state.sheets.lastOrNull()?.let { Sheet(it, state, controls) }
+            if (isTape) state.sheets.lastOrNull()?.let { Sheet(it, state, controls) }
             state.question?.let { Question(it) { state.question = null } }
             state.message?.let {
                 Box(Modifier.safeDrawingPadding().padding(20.dp, 6.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(palette.accent).padding(12.dp)) {
@@ -85,13 +87,24 @@ fun DeckScreen(state: DeckState, controls: Controls) {
     BackHandler(state.canGoBack) { state.back() }
 }
 
+/** The rows of the present page. */
+@Composable
+fun rowsNow(state: DeckState): List<PageRow> {
+    val screen = state.screen
+    if (screen is Screen.Queue) return state.upNext
+    if (screen is Screen.Web || (screen is Screen.Search && state.query.isNotEmpty())) return state.web
+    // Drawn again when something it shows has changed.
+    return remember(screen, Store.changes, Store.phoneSongs, Store.isPlaying) { rowsOf(screen, Store.shelf()) }
+}
+
+/** Whether the page is the row of covers, and has any. */
+fun showsCovers(state: DeckState, rows: List<PageRow>) = (state.screen as? Screen.Songs)?.filter == 3 && rows.firstOrNull()?.kind == RowKind.List
+
 @Composable
 private fun Pages(state: DeckState, controls: Controls) {
     val palette = LocalPalette.current
     val screen = state.screen
-    // Read, so that the page is drawn again when something it shows has changed.
-    val changes = Store.changes
-    val rows = if (screen is Screen.Web || (screen is Screen.Search && state.query.isNotEmpty())) state.web else remember(screen, changes, Store.phoneSongs) { rowsOf(screen, Store.shelf()) }
+    val rows = rowsNow(state)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
             if (state.depth > 1) Box(Modifier.size(44.dp).clickable { state.back() }, Alignment.Center) { Icon("back", description = "Back") }
@@ -106,7 +119,9 @@ private fun Pages(state: DeckState, controls: Controls) {
         if (screen is Screen.Songs) Filters(SongFilters, screen.filter) { state.replace(Screen.Songs(it)) }
         if (screen is Screen.Search) Filters(SearchFilters, state.searchFilter) { controls.filterSearch(it) }
         state.note?.takeIf { screen is Screen.Web || screen is Screen.Search }?.let { Words(it, 17, palette.dim, lines = 6, modifier = Modifier.padding(16.dp, 8.dp)) }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+        if (showsCovers(state, rows)) CoverFlow(rows, state.selected.coerceIn(rows.indices), palette.background, { state.selected = it },
+            { index -> rows[index].action?.let(controls::act) }, Modifier.weight(1f))
+        else LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             itemsIndexed(rows) { _, row -> TapeRow(row, state.playing?.id, controls::act) }
         }
         if (WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0) return@Column
@@ -136,12 +151,12 @@ private fun Filters(names: List<String>, chosen: Int, choose: (Int) -> Unit) {
 }
 
 @Composable
-private fun SearchField(state: DeckState, controls: Controls) {
+fun SearchField(state: DeckState, controls: Controls) {
     val palette = LocalPalette.current
     val focus = LocalFocusManager.current
-    Box(Modifier.padding(16.dp, 2.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(palette.key).padding(16.dp, 12.dp)) {
+    Box(Modifier.padding(16.dp, 2.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (palette.look == Look.Tape) palette.key else palette.line).padding(16.dp, if (palette.look == Look.Tape) 12.dp else 7.dp)) {
         if (state.query.isEmpty()) Words("Song, artist or YouTube link", 19, palette.dim)
-        BasicTextField(state.query, controls::type, Modifier.fillMaxWidth(), textStyle = TextStyle(color = palette.ink, fontSize = 19.sp, fontFamily = Barlow),
+        BasicTextField(state.query, controls::type, Modifier.fillMaxWidth(), textStyle = TextStyle(color = palette.ink, fontSize = 19.sp, fontFamily = palette.family),
             singleLine = true, cursorBrush = SolidColor(palette.accent), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = {
                 focus.clearFocus()
@@ -198,7 +213,7 @@ private fun Question(ask: Ask, close: () -> Unit) {
         Column(Modifier.padding(28.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.paper).pointerInput(Unit) { detectTapGestures {} }.padding(20.dp)) {
             Words(ask.title, 21, weight = FontWeight.Bold, lines = 4)
             if (ask.text != null) Box(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(palette.key).padding(14.dp)) {
-                BasicTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), textStyle = TextStyle(color = palette.ink, fontSize = 19.sp, fontFamily = Barlow),
+                BasicTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), textStyle = TextStyle(color = palette.ink, fontSize = 19.sp, fontFamily = palette.family),
                     singleLine = true, cursorBrush = SolidColor(palette.accent))
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.End) {

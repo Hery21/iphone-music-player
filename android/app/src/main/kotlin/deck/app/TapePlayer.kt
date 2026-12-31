@@ -125,7 +125,7 @@ fun Keys(playing: Playing, controls: Controls) {
 
 /** Shows where the song is, and lets the user move it. */
 @Composable
-private fun SeekBar(playing: Playing, seek: (Long) -> Unit) {
+fun SeekBar(playing: Playing, seek: (Long) -> Unit) {
     val palette = LocalPalette.current
     var dragged by remember(playing.id) { mutableStateOf<Float?>(null) }
     val part = dragged ?: if (playing.duration > 0) (playing.position.toFloat() / playing.duration).coerceIn(0f, 1f) else 0f

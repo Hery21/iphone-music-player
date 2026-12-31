@@ -90,6 +90,15 @@ class PagesTest {
         assertTrue("Move up" in options && "Move down" !in options && "Take it out of this playlist" in options)
     }
 
+    @Test fun `has a menu and covers`() {
+        val menu = rowsOf(Screen.Menu, shelf())
+        assertEquals(listOf("Playlists", "Cover Flow", "Songs", "Albums", "Artists", "Search", "Settings", "Shuffle Songs"), menu.map { it.title })
+        assertEquals("Now Playing", rowsOf(Screen.Menu, Shelf(phone, library(), isPlaying = true)).last().title)
+        assertEquals(rowsOf(Screen.Songs(1), shelf()), rowsOf(Screen.Songs(3), shelf()))
+        val look = rowsOf(Screen.Settings, Shelf(phone, library(), look = 2)).first()
+        assertEquals("Classic" to Action.SetLook(2), look.choices[look.choice])
+    }
+
     @Test fun `offers what a song can do`() {
         val library = library()
         val song = Song("youtube:v", "T", "Ann", "One", artistId = "UC1", albumId = "MPRE1")

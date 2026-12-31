@@ -10,8 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -29,12 +31,43 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** The colours of Tape, dark or light: the same as on the iPhone. */
+/** The three looks, as Settings counts them. */
+object Look {
+    const val Tape = 0
+    const val Wheel = 1
+    const val Classic = 2
+}
+
+/** The colours of one look, dark or light: the same as on the iPhone. */
 class Palette(
     val background: Color, val ink: Color, val dim: Color, val line: Color, val accent: Color, val accentInk: Color,
     val key: Color, val edge: Color, val paper: Color, val marker: Color,
+    val look: Int = Look.Tape, val family: FontFamily = Barlow,
+    /** The looks with a wheel: what is written on it, its middle, filters not chosen, and what lies behind the chosen row. */
+    val wheelInk: Color = ink, val hub: Color = accent, val chip: Color = key, val selection: Brush = SolidColor(accent),
 ) {
     companion object {
+        private fun rgb(value: Long) = Color(0xFF000000 or value)
+
+        fun of(look: Int, isLight: Boolean) = when (look) {
+            Look.Wheel -> if (isLight) WheelLight else WheelDark
+            Look.Classic -> if (isLight) ClassicLight else ClassicDark
+            else -> if (isLight) Light else Dark
+        }
+
+        private fun wheel(ink: Long, dim: Long, line: Long, background: Long, accent: Long, accentInk: Long, key: Long, edge: Long, paper: Long, wheelInk: Long) =
+            Palette(rgb(background), rgb(ink), rgb(dim), rgb(line), rgb(accent), rgb(accentInk), rgb(key), rgb(edge), rgb(paper), Color.Transparent,
+                Look.Wheel, Archivo, rgb(wheelInk))
+        private val WheelDark = wheel(0xffffff, 0xa9b9e3, 0x22315f, 0x1b2f63, 0xffd23f, 0x1a2140, 0x2b4487, 0x0a122b, 0x0d1836, 0xffffff)
+        private val WheelLight = wheel(0x10204a, 0x4a5d92, 0xc9d8f6, 0xffffff, 0x1f55d6, 0xffffff, 0xdbe7fd, 0xb9caec, 0xe9f1fe, 0x1b3f9e)
+
+        private fun classic(background: Long, ink: Long, dim: Long, line: Long, accent: Long, key: Long, paper: Long, wheelInk: Long, hub: Long) =
+            Palette(rgb(background), rgb(ink), rgb(dim), rgb(line), rgb(accent), Color.White, rgb(key), Color.Black, rgb(paper), Color.Transparent,
+                Look.Classic, FontFamily.Default, rgb(wheelInk), rgb(hub), rgb(line),
+                Brush.verticalGradient(listOf(rgb(0x5fcdf5), rgb(0x2f74cc), rgb(0x2a66bd))))
+        private val ClassicDark = classic(0x000000, 0xffffff, 0xa5a5ab, 0x36363a, 0x4a90e2, 0x000000, 0x000000, 0xc9c9cd, 0x2c2c2e)
+        private val ClassicLight = classic(0xc9cbd0, 0x000000, 0x5c5c61, 0xd8dade, 0x1f62c4, 0xe1e3e7, 0xffffff, 0x65676d, 0xf6f6f8)
+
         private fun of(vararg rgb: Long) = rgb.map { Color(0xFF000000 or it) }.let {
             Palette(it[0], it[1], it[2], it[3], it[4], it[5], it[6], it[7], it[8], it[9])
         }
@@ -46,12 +79,13 @@ class Palette(
 val LocalPalette = compositionLocalOf { Palette.Dark }
 
 val Barlow = FontFamily(Font(R.font.barlow_medium, FontWeight.Medium), Font(R.font.barlow_semibold, FontWeight.SemiBold), Font(R.font.barlow_bold, FontWeight.Bold))
+val Archivo = FontFamily(Font(R.font.archivo_medium, FontWeight.Medium), Font(R.font.archivo_semibold, FontWeight.SemiBold), Font(R.font.archivo_bold, FontWeight.Bold))
 val Hand = FontFamily(Font(R.font.patrick_hand))
 
 @Composable
 fun Words(
     text: String, size: Int, color: Color = LocalPalette.current.ink, weight: FontWeight = FontWeight.Medium, modifier: Modifier = Modifier,
-    lines: Int = 1, family: FontFamily = Barlow, align: TextAlign = TextAlign.Start,
+    lines: Int = 1, family: FontFamily = LocalPalette.current.family, align: TextAlign = TextAlign.Start,
 ) = BasicText(text, modifier, TextStyle(color = color, fontSize = size.sp, fontWeight = weight, fontFamily = family, textAlign = align),
     maxLines = lines, overflow = TextOverflow.Ellipsis)
 
@@ -75,6 +109,10 @@ private val Icons = mapOf(
     "play" to "F M 7 4 L 20 12 L 7 20 Z",
     "previous" to "F M 20 5 L 10 12 L 20 19 Z M 4 5 L 7 5 L 7 19 L 4 19 Z",
     "next" to "F M 4 5 L 14 12 L 4 19 Z M 17 5 L 20 5 L 20 19 L 17 19 Z",
+    "skipBack" to "F M 2 6 L 4.5 6 L 4.5 18 L 2 18 Z M 13 6 L 5 12 L 13 18 Z M 22 6 L 14 12 L 22 18 Z",
+    "skipForward" to "F M 22 6 L 19.5 6 L 19.5 18 L 22 18 Z M 11 6 L 19 12 L 11 18 Z M 2 6 L 10 12 L 2 18 Z",
+    "playPause" to "F M 2 6 L 11 12 L 2 18 Z M 13.5 6 L 16.5 6 L 16.5 18 L 13.5 18 Z M 19 6 L 22 6 L 22 18 L 19 18 Z",
+    "forward" to "M 9 5 L 16 12 L 9 19",
     "shuffle" to "M 3 6 L 7 6 L 17 18 L 21 18 M 3 18 L 7 18 L 10 14.4 M 14 9.6 L 17 6 L 21 6 M 18 3 L 21 6 L 18 9 M 18 15 L 21 18 L 18 21",
     "repeat" to RepeatPath,
     "repeatOne" to "$RepeatPath M 10.8 10.4 L 12.4 9.6 L 12.4 14.4",

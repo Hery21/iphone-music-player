@@ -47,4 +47,4 @@ It runs on any processor. GitHub opens and plays every pushed version in an emul
   follow the last one. Not ported: the letters at the side, a sleep timer (A4), keeping the list when Android closes the app. **(phone)** not yet seen on the A55
 - [ ] **A3 offline:** songs saved from YouTube
 - [ ] **A4 comfort:** crossfade, equalizer, sleep timer, similar songs
-- [ ] **A5 Wheel, Classic and Cover Flow**
+- [x] **A5 Wheel, Classic and Cover Flow** (built, 0.3.0; done before A3 because the user missed the iPod look). **(phone)** the feel of the wheel, and Cover Flow's smoothness

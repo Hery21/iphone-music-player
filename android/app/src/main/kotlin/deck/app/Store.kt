@@ -40,6 +40,11 @@ object Store {
         get() = changes.let { settings.getBoolean("light", false) }
         set(value) = keep { putBoolean("light", value) }
 
+    /** See [Look]. */
+    var look: Int
+        get() = changes.let { settings.getInt("look", Look.Tape).coerceIn(Look.Tape, Look.Classic) }
+        set(value) = keep { putInt("look", value) }
+
     var keepsPlaying: Boolean
         get() = changes.let { settings.getBoolean("keepsPlaying", true) }
         set(value) = keep { putBoolean("keepsPlaying", value) }
@@ -53,5 +58,7 @@ object Store {
         changes++
     }
 
-    fun shelf() = Shelf(phoneSongs, library, searches, isLight, keepsPlaying)
+    var isPlaying by mutableStateOf(false)
+
+    fun shelf() = Shelf(phoneSongs, library, searches, isLight, keepsPlaying, look, isPlaying)
 }
