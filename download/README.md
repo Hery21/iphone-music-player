@@ -3,8 +3,9 @@
 - iPhone: [Deck-iPhone.ipa](https://github.com/Hery21/iphone-music-player/raw/HEAD/download/Deck-iPhone.ipa)
 - Android: [Deck-Android.apk](https://github.com/Hery21/iphone-music-player/raw/HEAD/download/Deck-Android.apk)
 
-**iPhone 0.9.1** (`Deck-iPhone.ipa`, iOS 12 or newer, not signed: install it from a computer with your own Apple ID)
+**iPhone 0.9.2** (`Deck-iPhone.ipa`, iOS 12 or newer, not signed: install it from a computer with your own Apple ID)
 
+- Fixed: a crash when scrolling to the end of search results
 - Fixed: the filters, such as those in Classic's Search, move sideways only
 - Crossfade between songs, 4 or 8 seconds or off
 - Cover Flow in all three looks
@@ -28,6 +29,6 @@ How to install: see the [README](../README.md#download).
 
 SHA-256
 ```
-383390aa53b21c551336875e945c5efbeaeacbbc45d7ceb183bcfa42fd1ec961  Deck-iPhone.ipa
+6f8207180657736fa54098ce3ee06673f84fba1c0875d0263f00de14b468b776  Deck-iPhone.ipa
 884bfafbedcf65541051929472cf7be10d05aca85774905cf7c891f9ba8765ab  Deck-Android.apk
 ```
