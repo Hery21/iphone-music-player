@@ -13,10 +13,11 @@
 
 Tested in Apple's simulator, not yet on a phone.
 
-**Android 0.2.0** (`Deck-Android.apk`, Android 12 or newer): an early test version
+**Android 0.3.0** (`Deck-Android.apk`, Android 12 or newer): an early test version
 
-- The cassette (Tape) look, dark and light
+- New: the Wheel and Classic looks with a click wheel, and Cover Flow. Choose the look in Settings, Player
 - The songs on the phone and YouTube Music: playlists, favourites, lyrics, the next songs
+- Not yet: saving for offline, crossfade, equalizer, sleep timer
 - Signed with a temporary key: a later version may ask you to uninstall this one first
 
 Tested in an emulator, without YouTube, not yet on a phone.
@@ -26,5 +27,5 @@ How to install: see the [README](../README.md#download).
 SHA-256
 ```
 5f21cd4f8dfd96b6ff1b39b997a1515581b5c6b52d0ec1dc6c70ba78ecec5a4a  Deck-iPhone.ipa
-c3ceb5c35d330c8eec6dde4ec6d6afbe2f040d8a43665aa38808ec15abc75f86  Deck-Android.apk
+9378ecd80ee72f67c27d0154b126583aab1a3e21524be25f1d989c1bcc5c984f  Deck-Android.apk
 ```
