@@ -28,7 +28,8 @@ bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' Resources/Info.pl
 data=$(xcrun simctl get_app_container "$device" "$bundle" data)
 mkdir -p "$data/Documents" && cp build/sound/short* "$data/Documents/"
 python3 -m http.server 8765 --bind 127.0.0.1 --directory build/sound >/dev/null 2>&1 &
-xcrun simctl launch --console-pty "$device" "$bundle" > build/screens/log.txt 2>&1 &
+# Freed memory is overwritten, so that using it stops the app.
+SIMCTL_CHILD_MallocScribble=1 xcrun simctl launch --console-pty "$device" "$bundle" > build/screens/log.txt 2>&1 &
 running=$!
 for _ in $(seq 120); do
     grep -q 'DONE' build/screens/log.txt && break

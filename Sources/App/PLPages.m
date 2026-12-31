@@ -44,6 +44,82 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
     page.letters = letters;
 }
 
+/// Fetches a page of YouTube Music part by part. The page holds it, and it does not hold the page.
+@interface PLPageLoader : NSObject
+@property (nonatomic, weak) PLPage *page;
+@property (nonatomic, strong) NSURLRequest *request;
+/// May add songs from this phone, so it is asked even if YouTube found nothing.
+@property (nonatomic, copy) NSArray<PLRow *> * (^makeRows)(NSArray *songs, NSArray *cards);
+/// Called with the first part.
+@property (nonatomic, copy) void (^first)(YTMusicPage *part);
+- (void)load:(NSURLRequest *)request;
+- (void)showIfAny;
+@end
+
+@implementation PLPageLoader {
+    NSMutableArray *_songs, *_cards;
+}
+
+- (instancetype)init {
+    self = [super init];
+    _songs = [NSMutableArray array];
+    _cards = [NSMutableArray array];
+    return self;
+}
+
+- (void)load:(NSURLRequest *)request {
+    PLSend(request, ^(NSData *data, NSError *error) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            NSError *readError = error;
+            YTMusicPage *part = data ? YTMusicPageFromReply(data, &readError) : nil;
+            dispatch_async(dispatch_get_main_queue(), ^{ [self take:part error:readError]; });
+        });
+    });
+}
+
+- (void)take:(YTMusicPage *)part error:(NSError *)error {
+    PLPage *page = self.page;
+    if (!page || page.token != self) return;
+    if (!part) {
+        PLLog(@"YouTube Music: %@", PLDescribe(error));
+        // What is there stays, without a note such as "Loading…".
+        NSMutableArray *before = [page.rows mutableCopy];
+        while (before.count && [(PLRow *)before.lastObject kind] == PLRowNote) [before removeLastObject];
+        page.rows = [before arrayByAddingObject:[PLRow noteWithText:error.localizedDescription ?: @"It did not work."]];
+        return [page changed];
+    }
+    BOOL isFirst = _songs.count + _cards.count == 0;
+    for (PLSong *song in part.songs) {
+        if (![_songs containsObject:song]) [_songs addObject:song];
+    }
+    [_cards addObjectsFromArray:part.cards];
+    if (isFirst && self.first) self.first(part);
+    [self show];
+    page.loadMore = nil;
+    if (part.continuation && part.songs.count + part.cards.count > 0) {
+        NSURLRequest *more = YTMoreRequest(self.request, part.continuation);
+        page.loadMore = ^(PLPage *page) {
+            // Taking the block out of the page frees it, and what it holds, while it still runs. So these come first.
+            PLPageLoader *loader = self;
+            NSURLRequest *next = more;
+            page.loadMore = nil;
+            [loader load:next];
+        };
+    }
+    [page changed];
+}
+
+- (void)show {
+    NSArray *rows = self.makeRows(_songs, _cards);
+    self.page.rows = rows.count ? rows : @[ [PLRow noteWithText:@"Nothing found."] ];
+}
+
+- (void)showIfAny {
+    if (_songs.count + _cards.count) [self show];
+}
+
+@end
+
 @interface PLPages ()
 @property (nonatomic, weak) id<PLNavigator> navigator;
 @end
@@ -353,59 +429,17 @@ static void SetLetters(PLPage *page, NSArray<NSString *> *names, NSUInteger firs
 
 /// Shows a page of YouTube Music, and more of it when the user gets to its end. `rows` makes rows of each part.
 - (void)loadRequest:(NSURLRequest *)request into:(PLPage *)page rows:(NSArray<PLRow *> * (^)(NSArray *songs, NSArray *cards))makeRows first:(void (^)(YTMusicPage *))first {
-    NSMutableArray *songs = [NSMutableArray array], *cards = [NSMutableArray array];
     page.rows = @[ [PLRow noteWithText:@"Loading…"] ];
     page.loadMore = nil;
-    __weak PLPage *weakPage = page;
-    // Held by the request on its way and by `loadMore`, and gone with them.
-    __block __weak void (^weakLoad)(NSURLRequest *) = nil;
-    // `makeRows` may add songs from this phone, so ask it even if YouTube found nothing.
-    void (^show)(void) = ^{
-        NSArray *rows = makeRows(songs, cards);
-        weakPage.rows = rows.count ? rows : @[ [PLRow noteWithText:@"Nothing found."] ];
-    };
+    PLPageLoader *loader = [[PLPageLoader alloc] init];
+    loader.page = page;
+    loader.request = request;
+    loader.makeRows = makeRows;
+    loader.first = first;
     // A later request for the same page replaces this one.
-    NSObject *token = [[NSObject alloc] init];
-    page.token = token;
-    void (^load)(NSURLRequest *) = ^(NSURLRequest *next) {
-        void (^loadAgain)(NSURLRequest *) = weakLoad;
-        PLSend(next, ^(NSData *data, NSError *error) {
-            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                NSError *readError = error;
-                YTMusicPage *part = data ? YTMusicPageFromReply(data, &readError) : nil;
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    PLPage *page = weakPage;
-                    if (!page || page.token != token) return;
-                    if (!part) {
-                        PLLog(@"YouTube Music: %@", PLDescribe(readError));
-                        // What is there stays, without a note such as "Loading…".
-                        NSMutableArray *before = [page.rows mutableCopy];
-                        while (before.count && [(PLRow *)before.lastObject kind] == PLRowNote) [before removeLastObject];
-                        page.rows = [before arrayByAddingObject:[PLRow noteWithText:readError.localizedDescription ?: @"It did not work."]];
-                        return [page changed];
-                    }
-                    BOOL isFirst = songs.count + cards.count == 0;
-                    for (PLSong *song in part.songs) {
-                        if (![songs containsObject:song]) [songs addObject:song];
-                    }
-                    [cards addObjectsFromArray:part.cards];
-                    if (isFirst && first) first(part);
-                    show();
-                    BOOL hasMore = part.continuation && part.songs.count + part.cards.count > 0;
-                    page.loadMore = hasMore ? ^(PLPage *page) {
-                        page.loadMore = nil;
-                        loadAgain(YTMoreRequest(request, part.continuation));
-                    } : nil;
-                    [page changed];
-                });
-            });
-        });
-    };
-    weakLoad = load;
-    page.reload = ^(PLPage *page) {
-        if (songs.count + cards.count) show();
-    };
-    load(request);
+    page.token = loader;
+    page.reload = ^(PLPage *page) { [loader showIfAny]; };
+    [loader load:request];
 }
 
 - (PLPage *)pageForCard:(YTCard *)card {

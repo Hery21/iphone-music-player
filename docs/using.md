@@ -14,7 +14,7 @@
 xtool must be logged in with your Apple ID, as for Vidya. Connect only the iPhone 5s, unlock it, and trust the PC.
 
 ```bash
-xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.9.1.ipa
+xtool install --udid "$(idevice_id -l)" io.github.hery21.musicplayer_0.9.2.ipa
 ```
 
 This is only for one connected device: with an iPad or a second iPhone plugged in, name the one you mean. `idevice_id -l` lists the IDs, and
@@ -59,7 +59,8 @@ To build it yourself: `install-sdk iPhoneOS12.4` once (in `~/theos/bin`), then `
   13 Pro Max (iOS 27.2.1): installed the same day with xtool 1.27.0, not yet seen opening
 - ✓ Installed again over an earlier version: its files stay (5s, 2026-12-29)
 - ☐ Songs shows your music, and a song plays
-- ☐ On the home Wi-Fi: search, tap a song, lock the phone, and leave it for five songs
+- ☐ On the home Wi-Fi: search, tap a song, lock the phone, and leave it for five songs. 5s, 2026-12-29 (from its report): three songs played to
+  the end, others were refused by the robot check or lost the network
 
 Then Settings, App opens until, Send the report. It says how each song played. Read it before passing it on.
 

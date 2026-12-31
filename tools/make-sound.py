@@ -47,3 +47,24 @@ for number, start in enumerate(range(0, len(frames), IN_PIECE)):
     open(os.path.join(folder, f"{number}.aac"), "wb").write(header + tag + b"".join(piece))
     lines += [f"#EXTINF:{len(piece) * 1024 / RATE:.5f},", f"{number}.aac"]
 open(os.path.join(folder, "sound.m3u8"), "w").write("\n".join(lines + ["#EXT-X-ENDLIST", ""]))
+
+
+# A search on YouTube Music in two parts, for a server that stands for YouTube.
+import json
+
+
+def song(number):
+    def column(text):
+        return {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": text}]}}}
+    return {"musicResponsiveListItemRenderer": {"flexColumns": [column(f"Found {number}"), column("Ann")], "playlistItemData": {"videoId": f"found{number:06}"}}}
+
+
+def page(name, numbers, more):
+    shelf = {"contents": [song(number) for number in numbers]}
+    if more:
+        shelf["continuations"] = [{"nextContinuationData": {"continuation": more}}]
+    json.dump({"musicShelfRenderer": shelf}, open(os.path.join(folder, name), "w"))
+
+
+page("page1.json", range(1, 6), "more")
+page("page2.json", range(6, 26), None)

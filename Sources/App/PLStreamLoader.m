@@ -15,6 +15,14 @@ static const NSTimeInterval StreamLife = 4 * 3600;
 @end
 
 void PLSend(NSURLRequest *request, void (^completion)(NSData *data, NSError *error)) {
+#if PL_DEMO
+    // YouTube refuses the machine that runs the simulator. A server there stands for it: see tools/simulator.sh.
+    if ([request.URL.host hasPrefix:@"youtubei"]) {
+        NSString *body = [[NSString alloc] initWithData:request.HTTPBody ?: [NSData data] encoding:NSUTF8StringEncoding];
+        NSString *page = [body containsString:@"\"continuation\""] ? @"page2" : @"page1";
+        request = [NSURLRequest requestWithURL:[NSURL URLWithString:[NSString stringWithFormat:@"http://localhost:8765/%@.json", page]]];
+    }
+#endif
     void (^handler)(NSData *, NSURLResponse *, NSError *) = ^(NSData *data, NSURLResponse *response, NSError *error) {
         NSInteger status = [(NSHTTPURLResponse *)response statusCode];
         if (!error && status != 200) {

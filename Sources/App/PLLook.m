@@ -229,7 +229,9 @@ UIEdgeInsets PLDemoInsets = { 20, 0, 0, 0 };
     if (page.loadMore && index + 5 >= (NSInteger)page.rows.count) {
         // Not while the table is being filled.
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (page.loadMore) page.loadMore(page);
+            // Held here, because it takes itself out of the page.
+            void (^loadMore)(PLPage *) = page.loadMore;
+            if (loadMore) loadMore(page);
         });
     }
     PLRow *row = page.rows[(NSUInteger)index];

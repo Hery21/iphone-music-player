@@ -26,3 +26,7 @@ proven. OldTube's [list](https://github.com/Hery21/yt-old-idevice/blob/main/docs
 - YouTube's robot check (LOGIN_REQUIRED, "not a bot") is about the phone's connection, not the song. Going on to the next song only asks again.
 - A bar that scrolls sideways can also be dragged up and down as soon as its content is higher than the bar, even by 2 points (reported by the user
   in Classic's Search). Give such a scroll view a content height of 0.
+- A block that takes itself out of the property that holds it is freed while it runs, with everything it holds. Copy what it needs into local variables first.
+  This crashed "load more" (5s, 0.8.1).
+- Reading a crash report without symbols: build the same commit with `ADDITIONAL_LDFLAGS=-Wl,-map,map.txt` and nothing else changed (`STRIP=0` also turns optimising off).
+  Another computer may link the files in another order, so compare the distance between two addresses within one file.

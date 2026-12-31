@@ -58,7 +58,7 @@ static void Expect(NSString *what, NSTimeInterval seconds, BOOL (^isTrue)(void),
 }
 
 /// Plays, saves and moves within real sound, from the files and the server that tools/simulator.sh made.
-static void RunSoundTest(void) {
+static void RunSoundTest(PLRootViewController *root) {
     PLPlayer *player = [PLPlayer shared];
     PLStore *store = [PLStore shared];
     [player stopPretending];
@@ -104,7 +104,14 @@ static void RunSoundTest(void) {
             });
         });
     };
+    // Fetching what follows once crashed the app now and then (0.1.0 to 0.9.1). tools/simulator.sh makes iOS spoil freed memory, so
+    // that such a fault shows each time.
+    [root selectTab:2];
+    root.page.changeQuery(@"test", YES);
     NSString *lossless = @"Lossless 16-bit/44.1 kHz";
+    Expect(@"a search shows its second part when its end is in sight", 15, ^BOOL {
+        return [[root.page.rows valueForKey:@"title"] containsObject:@"Found 25"] && !root.page.loadMore;
+    }, ^{
     [player playSongs:@[ flac, alac, file ] startingAt:0 shuffled:NO];
     Expect(@"FLAC plays and is called lossless", 10, ^BOOL { return isPlaying(flac, 0.5) && [player.quality isEqualToString:lossless]; }, ^{
         [player next];
@@ -119,15 +126,16 @@ static void RunSoundTest(void) {
             });
         });
     });
+    });
 }
 
 /// Does the steps one after the other, with time for UIKit to draw in between.
-static void Run(NSMutableArray<void (^)(void)> *steps) {
-    if (!steps.count) return RunSoundTest();
+static void Run(NSMutableArray<void (^)(void)> *steps, PLRootViewController *root) {
+    if (!steps.count) return RunSoundTest(root);
     void (^step)(void) = steps.firstObject;
     [steps removeObjectAtIndex:0];
     step();
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ Run(steps); });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ Run(steps, root); });
 }
 
 void PLRunDemo(UIWindow *window) {
@@ -265,7 +273,7 @@ void PLRunDemo(UIWindow *window) {
             [steps addObject:^{ root.screen = PLScreenPage; }];
         }
     }
-    Run(steps);
+    Run(steps, root);
 }
 
 #endif
