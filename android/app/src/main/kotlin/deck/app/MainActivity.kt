@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -18,6 +19,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -187,12 +191,22 @@ class MainActivity : ComponentActivity(), Controls {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.open(this)
-        val bars = if (Store.isLight) SystemBarStyle.light(0, 0) else SystemBarStyle.dark(0)
-        enableEdgeToEdge(bars, bars)
+        showBars()
         state.onScreen = ::load
         if (Store.look == Look.Classic) state.startAtMenu()
         setContent { DeckScreen(state, this) }
         if (!maySeeSongs()) ask.launch(permission)
+    }
+
+    /** Android's own bars. Classic shows the time, signal and battery on the player, so the one at the top goes. Pulled down, it comes back for a moment. */
+    private fun showBars() {
+        val style = if (Store.isLight) SystemBarStyle.light(0, 0) else SystemBarStyle.dark(0)
+        enableEdgeToEdge(style, style)
+        // The look also goes behind the camera, or a black strip would stay where the bar was.
+        window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (Store.look == Look.Classic) bars.hide(WindowInsetsCompat.Type.statusBars()) else bars.show(WindowInsetsCompat.Type.statusBars())
     }
 
     override fun onStart() {
@@ -423,11 +437,11 @@ class MainActivity : ComponentActivity(), Controls {
             Action.ForgetSearches -> Store.searches = emptyList()
             is Action.SetLight -> {
                 Store.isLight = action.light
-                val bars = if (action.light) SystemBarStyle.light(0, 0) else SystemBarStyle.dark(0)
-                enableEdgeToEdge(bars, bars)
+                showBars()
             }
             is Action.SetLook -> {
                 Store.look = action.look
+                showBars()
                 state.lookChanged(action.look == Look.Classic)
             }
             Action.OpenPlayer -> state.showsPlayer = true

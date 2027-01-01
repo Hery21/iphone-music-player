@@ -1,8 +1,5 @@
 package deck.app
 
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.BatteryManager
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -42,7 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -55,9 +52,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -292,32 +292,63 @@ private fun WheelRow(row: PageRow, isChosen: Boolean, isPlaying: Boolean, height
     }
 }
 
-/** What Classic has at the top: a title, whether music plays, and the battery. */
+/** What Classic has at the top: a title, whether music plays, and what Android's own bar would say, which is hidden in this look. */
 @Composable
 private fun ClassicBar(title: String, playing: Playing?) {
     val palette = LocalPalette.current
     val isLight = palette == Palette.of(Look.Classic, true)
     val shine = if (isLight) listOf(Color(0xFFFAFAFB), Color(0xFFD3D5D9)) else listOf(Color(0xFF2B2B2E), Color(0xFF48484D))
+    val context = LocalContext.current
+    var status by remember { mutableStateOf(PhoneStatus.read(context)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            status = PhoneStatus.read(context)
+            delay(2000)
+        }
+    }
     Row(Modifier.fillMaxWidth().height(26.dp).background(Brush.verticalGradient(shine)).padding(horizontal = 9.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Words(title, 14, weight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         if (playing != null) Icon(if (playing.isPlaying) "play" else "pause", palette.accent, 12.dp)
-        val context = LocalContext.current
-        var level by remember { mutableFloatStateOf(1f) }
-        LaunchedEffect(Unit) {
-            while (true) {
-                val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                val now = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-                if (now >= 0) level = now / battery!!.getIntExtra(BatteryManager.EXTRA_SCALE, 100).toFloat()
-                delay(60_000)
-            }
+        Signal(status.signal)
+        Words(status.time, 13, weight = FontWeight.SemiBold)
+        Battery(status)
+    }
+}
+
+/** Four bars. Without a connection all are faint, with a line through them. */
+@Composable
+private fun Signal(level: Int?) {
+    val ink = LocalPalette.current.ink
+    Canvas(Modifier.size(15.dp, 11.dp).semantics { contentDescription = if (level == null) "No connection" else "Signal $level of 4" }) {
+        val wide = size.width / 5.5f
+        for (bar in 0 until 4) {
+            val high = size.height * (bar + 1) / 4
+            drawRect(ink.copy(alpha = if (level != null && bar < level) 1f else 0.3f), Offset(bar * wide * 1.5f, size.height - high), Size(wide, high))
         }
-        Canvas(Modifier.size(26.dp, 11.dp)) {
-            val line = 1.dp.toPx()
-            val width = size.width - 3 * line
-            drawRect(palette.ink, Offset(line / 2, line / 2), Size(width - line, size.height - line), style = Stroke(line))
-            drawRect(palette.ink, Offset(width, size.height / 4), Size(2 * line, size.height / 2))
-            drawRect(if (level <= 0.2f) Color(0xFFE5484D) else Color(0xFF4CC25A), Offset(1.5f * line, 1.5f * line), Size((width - 3 * line) * level, size.height - 3 * line))
-        }
+        if (level == null) drawLine(ink, Offset(0f, 0f), Offset(size.width, size.height), 1.5.dp.toPx())
+    }
+}
+
+@Composable
+private fun Battery(status: PhoneStatus) {
+    val ink = LocalPalette.current.ink
+    Canvas(Modifier.size(26.dp, 11.dp).semantics { contentDescription = "Battery ${(status.battery * 100).toInt()}%" }) {
+        val line = 1.dp.toPx()
+        val width = size.width - 3 * line
+        val color = if (status.battery <= 0.2f && !status.isCharging) Color(0xFFE5484D) else Color(0xFF4CC25A)
+        drawRect(ink, Offset(line / 2, line / 2), Size(width - line, size.height - line), style = Stroke(line))
+        drawRect(ink, Offset(width, size.height / 4), Size(2 * line, size.height / 2))
+        drawRect(color, Offset(1.5f * line, 1.5f * line), Size((width - 3 * line) * status.battery, size.height - 3 * line))
+        // A bolt while it charges.
+        if (status.isCharging) drawPath(Path().apply {
+            moveTo(width * 0.56f, line)
+            lineTo(width * 0.36f, size.height * 0.56f)
+            lineTo(width * 0.5f, size.height * 0.56f)
+            lineTo(width * 0.44f, size.height - line)
+            lineTo(width * 0.64f, size.height * 0.44f)
+            lineTo(width * 0.5f, size.height * 0.44f)
+            close()
+        }, ink)
     }
 }
 

@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.hery21.deck"
         minSdk = 31
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
         // The address of a server that stands for YouTube, for the test in the emulator. Never set for an app that is given to people.
         val standIn = providers.gradleProperty("deckStandIn").getOrElse("")
         buildConfigField("String", "STAND_IN", "\"$standIn\"")
