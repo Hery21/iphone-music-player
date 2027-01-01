@@ -50,8 +50,6 @@ shoot 13-tape-covers
 check "Classic can be chosen, and has its menu" "tap Settings && tap Dark && tap Classic && tap Menu && shows 'Shuffle Songs'"
 shoot 14-classic-menu
 check "Classic says the battery and signal itself" "adb shell cat /sdcard/ui.xml | grep -q 'content-desc=\"Battery ' && adb shell cat /sdcard/ui.xml | grep -q 'content-desc=\"Signal '"
-bar() { adb shell dumpsys window | grep -iE 'statusBars.*(mVisible|visible)=true' | head -1 | grep -q .; }
-bar && echo "Android says its bar is there" || echo "Android says its bar is hidden"
 turn() { adb shell input swipe $(place_of Next) $(place_of 'Play or pause') 600; sleep 1; }
 turn; shoot 15-classic-turned
 check "the wheel moved the choice, and the middle opens it" "tap Choose && ! shows 'Shuffle Songs'"
@@ -70,7 +68,6 @@ tap Menu; tap Menu; hold Alpha; shoot 22-classic-options
 tap Menu; tap Menu
 check "Wheel can be chosen" "tap Settings && tap Player && tap Wheel && shows Menu"
 shoot 23-wheel-settings
-bar && echo "Android says its bar is there" || echo "Android says its bar is hidden"
 tap Songs; PICK=tail tap Songs; shoot 24-wheel-songs
 tap 'Cover Flow'; shoot 25-wheel-covers
 PICK=tail tap Songs; tap Alpha; sleep 1; shoot 26-wheel-playing

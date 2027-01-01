@@ -15,8 +15,9 @@
 
 Tested in Apple's simulator, not yet on a phone.
 
-**Android 0.4.0** (`Deck-Android.apk`, Android 12 or newer): a test version
+**Android 0.4.1** (`Deck-Android.apk`, Android 12 or newer): a test version
 
+- New in 0.4.1: Classic shows the time, signal and battery on the player, and hides Android's own bar
 - New: save songs from YouTube Music and play them offline
 - New: crossfade, equalizer (also for streams), sleep timer, letters at the side of long lists, the quality of the song, and the songs that were
   playing are still there after a restart
@@ -30,5 +31,5 @@ How to install: see the [README](../README.md#download).
 SHA-256
 ```
 6f8207180657736fa54098ce3ee06673f84fba1c0875d0263f00de14b468b776  Deck-iPhone.ipa
-884bfafbedcf65541051929472cf7be10d05aca85774905cf7c891f9ba8765ab  Deck-Android.apk
+8e47ed3f3ffa2280c95fb3aa05fadae4c07a6dff1b108b4f4cc3b24f2cc52519  Deck-Android.apk
 ```
